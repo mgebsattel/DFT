@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–16 are built; what each one delivered is in its status section (§14, §16–§31).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–17 are built; what each one delivered is in its status section (§14, §16–§32).
 
 ## 1. Goals
 
@@ -286,6 +286,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **14 – Around the Clock variants** ✅ | Jump by ring (double skips one number, treble two), jump by value (to the number after what you scored), bulls to finish (outer 1, bull 2) |
 | **15 – Routes from your doubles** ✅ | Measured hit rate ÷ predicted per double feeds both engines (personal throw model; "your doubles" criterion), set-ups included; kept up to date, stored per session, switchable on Strategy |
 | **16 – Finish map** ✅ | Every finish 2–170 coloured by your one-visit checkouts (trainer at the board, X01, 121) against your scatter, or by route knowledge (quiz); tap a finish or a row to see details and practise it |
+| **17 – Trend charts** ✅ | Week by week on one shared axis: training days, scoring average, doubles rate, checkout rate against your scatter, 121 high; goals drawn in, tap a week for details, 12 weeks / 6 months / 1 year, table view |
 
 ## 13. Key design decisions (summary)
 
@@ -704,4 +705,27 @@ questions: `docs/PHASE-8-PLAN.md`.
   - Tapping a finish shows its recommended route (your options), visits by source, your rate vs your scatter, quiz credit, "Practise <n>" (10 rounds of a fixed drill, board or quiz by layer) and "Explore <n>".
   - Tapping a row shows the range totals and "Practise <from>–<to>" (weighted, weakest first). The details scroll into view on a phone.
 - **Specs.** `tests/roadmap/phase-16-finish-map.test.ts` (5), `apps/web/test/phase-16-ui.test.tsx` (2).
+
+## 32. Phase 17 status (2026-12-17)
+
+**Trend charts** (`#/trends`, linked from Stats and from Insights' "Week by week").
+
+- **Data.** `weeklyTrends(sessions, {today, dayOf, model, weeks})` in `packages/modes/src/progress/trends.ts` gives one entry per week (Monday, from `weekStart`), oldest first, ending this week. Empty weeks stay in, so gaps show.
+  - Per week:
+    - training days (`trainingDays`) and the session ids;
+    - scoring-trainer average (points/darts);
+    - the doubles rate (`doublesReport`);
+    - one-visit checkouts with the predicted rate for the same finishes (`mapRange(finishMap(week))`);
+    - the highest 121 target checked out.
+  - A point needs `MIN_TREND_DARTS` (30) darts for scoring and doubles and `MIN_TREND_VISITS` (5) for checkouts. Below that the value is null, but the counts are kept for the details.
+  - The model is the plain scatter (`modelOf`), as for the doubles report and the finish map.
+- **Charts** (`features/trends/Trends.tsx`): plain SVG, one chart per measure, small multiples on one week axis, never two y-axes.
+  - **Lines and bars:** a 2px green line (validated against the card surface with the dataviz validator), 8px dots with a surface ring, breaks at empty weeks. Training days are bars on 0–7.
+  - **Reference lines:** your goal is a dashed 1.5px line in the secondary ink, labelled "Goal …". The checkout chart has a second dashed line, "Your scatter predicts", with hollow markers and a small legend.
+  - **Labels:** only the latest value is labelled at its end; the header shows the latest or the selected week's value.
+  - **Interaction:** a mouse hover shows a week in every chart (a crosshair). A tap or click keeps it and opens "Week of …" (days, sessions by mode, all four numbers with their counts).
+  - **Week buttons:** the training-days chart's week columns are the focusable buttons ("Week of 14 Dec 2026"); the others are hidden from screen readers.
+  - **Filters:** 12 weeks / 6 months / 1 year, and Charts / Table ("Trends by week", newest first; a row opens its week).
+  - **Width** follows the container (ResizeObserver; 340 in tests). An empty chart says what it needs instead of drawing an empty axis.
+- **Specs.** `tests/roadmap/phase-17-trends.test.ts` (5), `apps/web/test/phase-17-ui.test.tsx` (2).
 

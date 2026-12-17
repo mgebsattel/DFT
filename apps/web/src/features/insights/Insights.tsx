@@ -149,6 +149,7 @@ function Body({ d }: { d: InsightsData }) {
 
       <section aria-label="Trend" className="card">
         <h2>Week by week</h2>
+        <p className="small"><a href="#/trends">See it as charts →</a></p>
         {d.trend.length < 2 ? <p className="muted">Trends show up after two weeks with darts.</p> : (
           <table className="mini">
             <thead><tr><th>Week of</th><th>Darts</th><th>X01 avg</th><th>On target</th><th>Doubles</th></tr></thead>

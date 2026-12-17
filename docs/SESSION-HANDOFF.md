@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-17)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§31.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§32.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 252 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–16 done, phase 5 is
+- **Checks:** 259 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–17 done, phase 5 is
   13/14 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -84,6 +84,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 14 | Around the Clock variants: jump by ring, jump by value, bulls to finish (§29) |
 | 15 | Routes from your measured doubles (§30) |
 | 16 | Finish map `#/finishes`: every finish against your scatter, tap to practise (§31) |
+| 17 | Trend charts `#/trends`: weekly small multiples with goals, week details, table (§32) |
 
 ### Notes on recent work
 
@@ -138,9 +139,8 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
   - A full X01 game between two profiles (automated tests cover it).
   - The insights page with lots of data.
   - The "~visits" hint with the skill engine on.
-- **Data and stats ideas** offered to the user on 2026-12-17 (built so far: routes from your doubles = phase 15, finish map = phase 16):
+- **Data and stats ideas** offered to the user on 2026-12-17 (built so far: routes from your doubles = phase 15, finish map = phase 16, trend charts = phase 17):
   - Compare two periods ("last 30 days vs before", with whether the change is more than chance).
-  - Trends as charts (scoring, doubles, checkout, 121 high, with the weekly goal drawn in).
   - Your board: landings per target with the average miss and spread as an ellipse.
   - Visit-score and 1st/2nd/3rd-dart breakdown; hit rate across a session (warm-up and tiredness).
   - Cache each session's numbers when saved, so Stats, Insights and the plan stay fast with a long history.

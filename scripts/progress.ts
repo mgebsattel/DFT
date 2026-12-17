@@ -37,6 +37,7 @@ const PHASES: Record<number, string> = {
   14: 'Around the Clock variants',
   15: 'Routes from your doubles',
   16: 'Finish map',
+  17: 'Trend charts',
 };
 
 const root = join(import.meta.dirname, '..');

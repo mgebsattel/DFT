@@ -17,6 +17,7 @@ import { Insights } from '../features/insights/Insights';
 import { Doubles } from '../features/doubles/Doubles';
 import { Goals } from '../features/goals/Goals';
 import { FinishMap } from '../features/finishes/FinishMap';
+import { Trends } from '../features/trends/Trends';
 import { navigate, useRoute } from './router';
 import { useAutoCalibration } from './autoCalibrate';
 
@@ -44,6 +45,7 @@ export function App({ repos }: { repos: Repositories }) {
     case 'doubles': content = <Doubles />; break;
     case 'goals': content = <Goals />; break;
     case 'finishes': content = <FinishMap />; break;
+    case 'trends': content = <Trends />; break;
     default: content = <Home />;
   }
   return (
@@ -58,7 +60,7 @@ export function App({ repos }: { repos: Repositories }) {
           <nav>
             <a href="#/play" className={['train', 'session', 'setup-train', 'setup', 'play', 'game'].includes(page) ? 'active' : ''}>Play</a>
             <a href="#/explore" className={page === 'explore' ? 'active' : ''}>Explore</a>
-            <a href="#/stats" className={page === 'stats' || page === 'insights' || page === 'finishes' ? 'active' : ''}>Stats</a>
+            <a href="#/stats" className={page === 'stats' || page === 'insights' || page === 'finishes' || page === 'trends' ? 'active' : ''}>Stats</a>
             <a href="#/history" className={page === 'history' ? 'active' : ''}>History</a>
             <a href="#/strategy" className={page === 'strategy' ? 'active' : ''} aria-label="Strategy" title="Your strategy">⚙</a>
           </nav>
