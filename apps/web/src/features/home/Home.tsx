@@ -2,6 +2,7 @@ import { ModeGrid } from '../../components/ModeGrid';
 import { navigate } from '../../app/router';
 import { BackupReminder } from '../../components/Backup';
 import { TrainingPlanCard } from '../../components/TrainingPlan';
+import { YourWeek } from '../../components/YourWeek';
 
 export function Home() {
   return (
@@ -16,6 +17,7 @@ export function Home() {
         </div>
       </section>
 
+      <YourWeek />
       <TrainingPlanCard />
 
       <h2>Modes</h2>

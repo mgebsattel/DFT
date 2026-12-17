@@ -12,6 +12,7 @@ import { strategyConfig, useSettings } from '../../app/profile';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { strategyOptions } from '@dft/modes';
 import { DecisionTree } from '../explore/DecisionTree';
+import { NewBests } from '../../components/NewBests';
 import { startGame, useGame } from './session';
 
 const MAX_START = { 1: 170, 2: 340, 3: 501 } as const;
@@ -89,6 +90,7 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
         {head}
         <section className="summary">
           <h2>{highest === null ? 'No checkout this time' : `Highest checkout ${highest}`}</h2>
+          <NewBests session={session} />
           <div className="stats">
             <div><strong>{sum.successes}/{sum.rounds}</strong><span>checked out</span></div>
             <div><strong>{sum.successRate === null ? '–' : `${Math.round(sum.successRate * 100)}%`}</strong><span>success</span></div>

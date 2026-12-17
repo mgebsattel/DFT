@@ -15,6 +15,7 @@ import { ProfilesProvider } from './profiles';
 import { Profiles, ProfileSwitcher } from '../features/profiles/Profiles';
 import { Insights } from '../features/insights/Insights';
 import { Doubles } from '../features/doubles/Doubles';
+import { Goals } from '../features/goals/Goals';
 import { navigate, useRoute } from './router';
 import { useAutoCalibration } from './autoCalibrate';
 
@@ -40,6 +41,7 @@ export function App({ repos }: { repos: Repositories }) {
     case 'profiles': content = <Profiles />; break;
     case 'insights': content = <Insights />; break;
     case 'doubles': content = <Doubles />; break;
+    case 'goals': content = <Goals />; break;
     default: content = <Home />;
   }
   return (

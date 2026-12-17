@@ -11,6 +11,7 @@ import { useSettings } from '../../app/profile';
 import { modelOf } from '../../app/plan';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { startGame, useGame } from './session';
+import { NewBests } from '../../components/NewBests';
 
 /** 180 → "180", 131.5 → "131.5". */
 const avg = (v: number | null) => (v === null ? '–' : String(Math.round(v * 10) / 10));
@@ -106,6 +107,7 @@ export function ScoringScreen({ id }: { id: string }) {
         {head}
         <section className="summary" aria-label="Summary">
           <h2>{sum.darts ? `Average ${avg(sum.average)}` : 'No darts this time'}</h2>
+          <NewBests session={session} />
           <div className="stats">
             <div><strong>{sum.highest ?? '–'}</strong><span>best visit</span></div>
             <div><strong aria-label="100+">{sum.tons}</strong><span>100+</span></div>

@@ -61,6 +61,8 @@ export interface Settings {
   readonly x01Entry?: 'darts' | 'total';
   /** Where throwSigma came from: a level id ('club', …) or 'calibrated'. */
   readonly skillSource: string;
+  /** Weekly goals (phase 13), e.g. { kind: 'days', target: 4 }. Absent = the default goals. */
+  readonly goals?: readonly { readonly kind: string; readonly target: number }[];
 }
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({

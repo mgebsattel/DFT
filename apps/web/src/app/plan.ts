@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { bestScoringAims, gaussianModel, throwModelFor } from '@dft/core';
 import {
-  aroundTheClock, bobs27, doublesReport, replay, finishStats, oneTwentyOne, scoring, scoringSummary, trainingPlan,
+  MIN_SCORING_VISITS, aroundTheClock, bobs27, doublesReport, replay, finishStats, oneTwentyOne, scoring, scoringSummary, trainingPlan,
   type CheckoutDrillConfig, type DoublesReport, type DrillEvent, type PlanItem, type ScoringConfig, type ScoringEvent, type TrainingPlan,
 } from '@dft/modes';
 import type { SessionRecord, Settings } from '@dft/storage';
@@ -73,7 +73,7 @@ export function usePlan() {
       .filter((r) => r.modeId === scoring.id)
       .sort((a, b) => a.createdAt - b.createdAt)
       .map((r) => scoringSummary(replayScoring(r.config as ScoringConfig, r.events as ScoringEvent[])))
-      .filter((x) => x.rounds >= 3 && x.average !== null)
+      .filter((x) => x.rounds >= MIN_SCORING_VISITS && x.average !== null)
       .map((x) => x.average!);
     const p = trainingPlan({
       doubles: doublesReport(list, model), finishes: finishStats(drills), ladderHighs, date: today(), outRule: s.outRule ?? 'double',

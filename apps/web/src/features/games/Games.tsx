@@ -20,6 +20,7 @@ import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { startGame, useGame } from './session';
 import { OneTwentyOneScreen, OneTwentyOneSetup } from './OneTwentyOne';
 import { ScoringScreen, ScoringSetup } from './Scoring';
+import { NewBests } from '../../components/NewBests';
 
 const rates = (levelId: string) => {
   const l = Object.values(SKILL_LEVELS).find((x) => x.id === levelId);
@@ -226,11 +227,12 @@ function Loading() {
   return <div className="page"><p className="muted">Loading…</p></div>;
 }
 
-function Done({ title, children, again, session, extra }: { title: string; children?: React.ReactNode; again: string; extra?: React.ReactNode; session?: { modeId: string; config: unknown; events: readonly unknown[]; seat?: number } }) {
+function Done({ title, children, again, session, extra }: { title: string; children?: React.ReactNode; again: string; extra?: React.ReactNode; session?: { id: string; createdAt: number; modeId: string; config: unknown; events: readonly unknown[]; seat?: number } }) {
   return (
     <>
       <section className="summary">
         <h2>{title}</h2>
+        {session && <NewBests session={session} />}
         {children}
         <div className="row actions">
           <button className="primary" onClick={() => navigate(again)}>Play again</button>

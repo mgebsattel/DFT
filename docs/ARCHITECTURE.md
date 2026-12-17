@@ -281,6 +281,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **10 – Automatic backup** ✅ | Backup reminder (home and Play page), one-tap backup through the share sheet (iPhone: Save to Files / iCloud Drive) or a download, every profile's settings in the file, persistent storage request |
 | **11 – Training plan & doubles** ✅ | Today's training on the home page (warm-up, your weakest doubles, your weakest finishes, the 121 ladder just below your best), kept for the day; a doubles report from every mode (rate against your scatter, where misses go, safest doubles → favourites) |
 | **12 – Scoring trainer** ✅ | Visits at a treble with a one-tap aim switch (bed blocked → T19), average, 100+/140+/180, treble and number rates per aim; where to aim for your scatter (expected points per visit for every treble and the bull) |
+| **13 – Goals, streaks & bests** ✅ | Streak of training days, weekly goals (training days, scoring average, doubles rate) on the home page, personal bests per comparable kind on Stats, "New best" on game summaries |
 
 ## 13. Key design decisions (summary)
 
@@ -608,3 +609,34 @@ questions: `docs/PHASE-8-PLAN.md`.
 - Web: `features/games/Scoring.tsx`. Setup: "Where to aim" (top four aims plus T20, bars per visit), start aim defaults to your best, Visits field. Play: average, this visit, last visit, 100+/180 counts, aim buttons ("Aim T20" …, aria-pressed), pad/board, End. Summary: average, best visit, 100+/140+/180s, treble %, number %, what a player with your scatter averages, table per aim, landings. History shows "Ø avg"; the Games dashboard shows the overall average and the best of sessions with 10+ visits.
 - Specs: `tests/roadmap/phase-12-scoring.test.ts` (6), `apps/web/test/phase-12-ui.test.tsx` (1).
 - Training plan: a scoring item after the warm-up (`PlanInput.scoring = {aims, averages}`): 10 visits at your best aim from `bestScoringAims`, "beat your best recent average" (sessions with 3+ full visits, last three). `app/plan.ts` has `PLAN_VERSION` (2): a plan stored today with an older version is made again, keeping the items already started.
+
+## 28. Phase 13 status (2026-12-17)
+
+**Goals, streaks and personal bests**, all derived from sessions (nothing stored but the goals), so undo, deletes, imports and restores stay right.
+
+- `packages/modes/src/progress/progress.ts`, days as `YYYY-MM-DD` keys from a `dayOf` the app passes (local dates):
+  - `trainingDays`: the creation and last-play days of sessions with at least one event left after undo;
+  - `streak(days, today)` gives `{current, longest, trainedToday}`; the current streak runs to yesterday until you train today ("train today to keep it");
+  - `weekStart` is the Monday of a day.
+- Goals: `{kind: 'days' | 'scoring' | 'doubles', target}`; `DEFAULT_GOALS` = train on 4 days; `goalProgress(goal, sessions, {today, dayOf, model})` for the current week gives value, fraction, done and a detail line.
+  - Scoring: average over this week's scoring sessions with `MIN_SCORING_VISITS` (3) full visits.
+  - Doubles: `doublesReport` rate over this week's sessions.
+  - Both need `MIN_GOAL_DARTS` (30).
+- Bests: `sessionMetrics(session)` gives the kinds a finished session can set, by comparable key:
+  - `scoring-average` (`MIN_BEST_VISITS` = 10 full visits) and `scoring-visit`;
+  - `121`;
+  - `bobs-27`;
+  - `atc:<ring>[:bull]` (full rounds only, no plan rounds);
+  - `x01:<start>:average` and `x01:<start>:checkout`.
+
+  The checkout trainer has none: rates over different ranges aren't comparable. `personalBests(sessions)` lists the best of each kind; `newBests(sessions, id)` lists what a session beat, against every earlier session of its kind (a first session isn't news).
+- Storage: `Settings.goals?` (optional, so it's in backups with each profile's settings; absent = `DEFAULT_GOALS`).
+- Web:
+  - `app/progress.ts` provides `dayOf`, `useSessions`, `useGoals` and `useWeek(edited?)`.
+  - `components/YourWeek.tsx` is on the home page above today's training: streak, a progress bar per goal, a link to `#/goals`.
+  - `features/goals/Goals.tsx`: a kind select (each kind once), a target stepper (doubles in percent), Remove, Add a goal.
+  - `components/NewBests.tsx` is on the summaries of X01, Around the Clock, Bob's 27, Cricket (`Done`), 121 and the scoring trainer.
+  - The Stats dashboard's "Training games" became "Personal bests" from `personalBests`. This fixes Around the Clock rounds on doubles being compared with any-segment rounds. The X01 dashboard now uses your seat in games between profiles.
+- Specs: `tests/roadmap/phase-13-goals.test.ts` (8), `apps/web/test/phase-13-ui.test.tsx` (2).
+- Not included: reminders or notifications. Push to an iPhone web app needs a server.
+

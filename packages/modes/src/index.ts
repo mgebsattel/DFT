@@ -18,3 +18,4 @@ export * from './analysis/choices';
 export * from './analysis/doubles';
 export * from './training/plan';
 export * from './training/scoring';
+export * from './progress/progress';
