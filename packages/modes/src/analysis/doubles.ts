@@ -112,3 +112,27 @@ export function doublesReport(sessions: readonly StoredSession[], model: ThrowMo
     weakest: judged.filter((r) => r.verdict !== 'better').sort((a, b) => a.smoothed - b.smoothed).map((r) => r.double),
   };
 }
+
+// ── Ratios for route advice (phase 15) ─────────────────────────────────────
+
+/** Prior for advice, in darts: much heavier than the report's, so a few unlucky darts don't flip routes. */
+export const RATIO_PRIOR_DARTS = 30;
+/** Ratios stay within this range, rounded to 0.05. */
+export const RATIO_MIN = 0.6;
+export const RATIO_MAX = 1.6;
+
+/**
+ * Your doubles as ratios to what your scatter predicts, for the strategy (1–20, 25 = bull): only doubles with
+ * `MIN_DOUBLE_DARTS` darts; pulled toward 1 with `RATIO_PRIOR_DARTS`; clamped and rounded; ratios of 1 left out.
+ * Build the report with the plain scatter model: measured against itself, every double would read 1.
+ */
+export function doubleRatios(report: DoublesReport): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const r of report.doubles) {
+    if (r.darts < MIN_DOUBLE_DARTS) continue;
+    const smoothed = (r.hits + RATIO_PRIOR_DARTS * r.expected) / (r.darts + RATIO_PRIOR_DARTS);
+    const ratio = Math.round(Math.max(RATIO_MIN, Math.min(RATIO_MAX, smoothed / r.expected)) * 20) / 20;
+    if (ratio !== 1) out[r.double === 'Bull' ? 25 : Number(r.double.slice(1))] = ratio;
+  }
+  return out;
+}

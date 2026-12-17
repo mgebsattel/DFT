@@ -35,6 +35,7 @@ const PHASES: Record<number, string> = {
   12: 'Scoring trainer',
   13: 'Goals, streaks & bests',
   14: 'Around the Clock variants',
+  15: 'Routes from your doubles',
 };
 
 const root = join(import.meta.dirname, '..');

@@ -1,6 +1,6 @@
-# DFT – session handoff (2026-12-16)
+# DFT – session handoff (2026-12-17)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§22.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§30.
 
 ## What DFT is
 
@@ -9,8 +9,12 @@ general darts training tool:
 - checkout and set-up drills
 - an engine that explains why one route beats another, tuned to your skill
 - X01 against people or the computer
-- training games
+- training games, a scoring trainer and a doubles report
+- today's training plan, goals, streaks and personal bests
 - profiles, stats and insights
+
+It is live at https://mgebsattel.github.io/DFT/ (GitHub Pages, deployed on every push to `main`). The README
+describes it for users.
 
 ## Stack and layout
 
@@ -22,7 +26,7 @@ general darts training tool:
 | Package | Contents |
 |---|---|
 | `packages/core` | Board, segments, route search, heuristic evaluators, explainer, set-up advisor (`setup.ts`), probability engine (`probability/`: geometry, throw models incl. elliptical scatter, checkout DP, leg engine `leg.ts`) |
-| `packages/modes` | Game modes as plugins (event-sourced: config + events, replayed): checkout drill, set-up drill, X01 (+ computer opponent `x01/bot.ts`, `x01/stats.ts`), Around the Clock, Bob's 27, Cricket; calibration; insights (`insights/insights.ts`) |
+| `packages/modes` | Game modes as plugins (event-sourced: config + events, replayed): checkout drill, set-up drill, X01 (+ computer opponent `x01/bot.ts`, `x01/stats.ts`), Around the Clock, Bob's 27, Cricket, 121, scoring; calibration; insights (`insights/insights.ts`); doubles report and ratios (`analysis/doubles.ts`); training plan (`training/plan.ts`); goals, streaks, bests (`progress/progress.ts`) |
 | `packages/storage` | Repository interfaces, memory + Dexie implementations, profiles (`profiles.ts`, `scopeToProfile`), export/import (`transfer.ts`) |
 | `apps/web` | React UI: `src/app` (App, router, repos, profiles, settings), `src/features/*` (one folder per screen), `src/components` (DartPad, Dartboard, DartInput, RouteExplainer, …), `src/workers/insights.worker.ts` |
 | `apps/cli` | Small command-line tool (`npm run dft`) |
@@ -55,25 +59,11 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit Vitest's 5 s limit; alone they pass. `npx vitest run --testTimeout=30000` rules that out.
-- **Decision tree (2026-12-17):** Explore page, per route: likely landings per dart, what they leave, what next (`decisionTree` in core). ARCHITECTURE, end of §19.
-- **Phase 10 built (2026-12-17):** automatic backup (reminder on home and Play, one-tap Save to Files via the share sheet, every profile's settings in the file, persistent storage). See ARCHITECTURE §25.
-- **Phase 11 built (2026-12-17):** today's training on the home page (four items from your weak spots, kept for the day) and the doubles report at `#/doubles` (every mode, where misses go, safest → favourites). See ARCHITECTURE §26.
-- **Phase 12 built (2026-12-17):** scoring trainer (visits at a treble, one-tap aim switch, average / 100+ / 180s, where to aim for your scatter: T19 beats T20 from about 17 mm). See ARCHITECTURE §27. Today's training now has a scoring item (five items; bump `PLAN_VERSION` in `apps/web/src/app/plan.ts` when items change).
-- **Phase 13 built (2026-12-17):** goals, streaks and personal bests ("Your week" on home, `#/goals`, Personal bests on Stats, "New best" on summaries; goals live in `Settings.goals`). See ARCHITECTURE §28.
-- **Phase 14 built (2026-12-17):** Around the Clock variants: jump by ring, jump by value, bulls to finish (outer 1, bull 2). See ARCHITECTURE §29.
-- **Top of the page on iPhone (2026-12-17):** installed on the home screen (`display-mode: standalone`), the top bar gets 1.5rem extra below the status bar, because iOS dims a band there. `main` has 1rem top padding; nav links are flex-centred (equal space above and below the text).
-- **Phase 9 built (2026-12-17):** 121 checkout ladder (`oneTwentyOne`, mode id `'121'`), see ARCHITECTURE §24. Open ideas from the user's list: finish duel against the computer, doubles under pressure (Catch 40), Halve-It, Shanghai, scoring practice, Killer; automatic backup / sync (iPhone home-screen apps lose data when deleted).
-- **Trainer additions (2026-12-17):** partial credit for close quiz routes (`routeCredit`), bull as set-up dart counts harder (82 → T14 D20), running remaining under the quiz answer, "If I miss?" decision tree in feedback and at the board, auto-reload on app updates plus a version stamp on the Strategy page. See ARCHITECTURE "Later additions to the checkout trainer".
-- **Form controls (2026-12-17):** one style for text boxes, dropdowns (cream chevron), toggles (`.check` checkboxes drawn as switches) and sliders (green fill via `--fill`); number fields use `components/Stepper.tsx` (− box +, clamps, hold to repeat; buttons named "<label>: one less/more"). Fields holding a stepper are `div.field`, not `label`, so tapping the caption doesn't press −.
-- **Added later:** checkout trainer finishes in 6 or 9 darts (2–3 visits, board mode; `visits` in the drill config, `finishableWithin` in core; these sessions are left out of per-finish stats), typed round counts (both trainers), X01 `firstThrow` (who starts, or random).
-
-- **Phones:** icons for iPhone/Android added; on narrow screens the top bar has two rows (profile selector no longer overflows). The app isn't published anywhere yet.
-
-- **Tests:** 152 pass, 1 todo. Typecheck and build pass.
-- **Progress:** phases 0–4, 6 and 7 are done. Phase 5 is 13/14: the open item is live sync between devices,
-  which is on hold by the user's choice (export/import instead).
+- **Checks:** 245 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–15 done, phase 5 is
+  13/14 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
+- **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
+  Vitest's 5 s limit; alone they pass. `npx vitest run --testTimeout=30000` rules that out.
 
 | Phase | Content |
 |---|---|
@@ -85,6 +75,35 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 5 | X01 (legs/sets, in/out rules, hints), training games, games dashboard, export/import, Play page |
 | 6 | Leg engine (expected visits 2–1001), multi-visit hints, computer opponent, dartboard tap input, elliptical scatter + aim bias, auto-calibration, settings in exports |
 | 7 | Profiles (own data per player; X01 between profiles counts for each), insights page (running in a Web Worker) |
+| 8 | Where your darts land: board input everywhere with the aim per dart, throw analysis, heat map (§23) |
+| 9 | 121 checkout ladder (mode id `'121'`, §24) |
+| 10 | Automatic backup: reminder, share-sheet backup, persistent storage (§25) |
+| 11 | Today's training (home page, kept for the day) and the doubles report `#/doubles` (§26) |
+| 12 | Scoring trainer, where to aim for your scatter (§27) |
+| 13 | Goals, streaks, personal bests (`Settings.goals`, `#/goals`, §28) |
+| 14 | Around the Clock variants: jump by ring, jump by value, bulls to finish (§29) |
+| 15 | Routes from your measured doubles (§30) |
+
+### Notes on recent work
+
+- **Your doubles (phase 15):** measure with the plain model only (`modelOf`, `doublesReport`); advise with
+  `adviceModelOf` / `profileFromSettings`. Measured against itself, every double would read 1. `strategyFrom(config)`
+  in `checkout-drill.ts` builds the options for every mode.
+- **Training plan:** bump `PLAN_VERSION` in `apps/web/src/app/plan.ts` when its items change.
+- **Top of the page on iPhone:** installed on the home screen (`display-mode: standalone`), the top bar gets 1.5rem
+  extra below the status bar, because iOS dims a band there. `main` has 1rem top padding; nav links are flex-centred.
+  This can't be checked in the browser pane; the user checks it on the phone.
+- **Checkout trainer additions:**
+  - partial credit for close quiz routes (`routeCredit`);
+  - the bull as set-up dart counts harder (82 → T14 D20);
+  - running remaining under the quiz answer;
+  - "If I miss?" decision tree in feedback, at the board and in Explore (`decisionTree` in core);
+  - finishes in 6 or 9 darts (`visits` in the drill config; left out of per-finish stats);
+  - auto-reload on app updates plus a version stamp on the Strategy page.
+- **Form controls:** one style for text boxes, dropdowns, toggles (`.check` checkboxes drawn as switches) and sliders
+  (green fill via `--fill`). Number fields use `components/Stepper.tsx` (buttons named "<label>: one less/more").
+  Fields holding a stepper are `div.field`, not `label`, so tapping the caption doesn't press −.
+- **Phones:** icons for iPhone/Android; on narrow screens the top bar has two rows.
 
 ## Conventions and how phases were run
 
@@ -118,13 +137,19 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
   - A full X01 game between two profiles (automated tests cover it).
   - The insights page with lots of data.
   - The "~visits" hint with the skill engine on.
-- **Phase 8 built (2026-12-17):** board input in every game with the aim stored per dart, Bob's 27 dart by dart, X01 visit totals (`dartsIn(v)` counts darts), throw analysis and heat map after games and in Insights. See ARCHITECTURE §23. Zoom-to-tap added the same day (`boardZoom`, auto = on for touch). Own aims in X01 ("Aimed at" row, `ownAim` on dart events) and their cost in visits (`x01Choices`, after the game and in Insights) added too.
-- **Possible next phases** (not agreed with the user yet):
+- **Data and stats ideas** offered to the user on 2026-12-17 (they picked "routes from your doubles", built as phase 15):
+  - Finish map: every score 2–170 coloured by your checkout rate; tap to see attempts or drill it.
+  - Compare two periods ("last 30 days vs before", with whether the change is more than chance).
+  - Trends as charts (scoring, doubles, checkout, 121 high, with the weekly goal drawn in).
+  - Your board: landings per target with the average miss and spread as an ellipse.
+  - Visit-score and 1st/2nd/3rd-dart breakdown; hit rate across a session (warm-up and tiredness).
+  - Cache each session's numbers when saved, so Stats, Insights and the plan stay fast with a long history.
+  - CSV export.
+- **Other ideas** (not agreed with the user yet):
   - Default player names from the active profile.
   - Per-seat strategy in shared games.
   - Elliptical scatter for the computer opponent.
-  - A scoring drill (insights currently point scoring weaknesses to Around the Clock).
-  - Charts for the weekly trend.
+  - Games from the user's list: finish duel against the computer, Catch 40, Halve-It, Shanghai, Killer.
   - Live sync.
 
 ## The user

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  HEURISTIC_EVALUATORS, PROBABILITY_TIE, SKILL_LEVELS, STANDARD_PROFILE, bestRoute, chartAgreement, customProfile, formatRoute,
+  HEURISTIC_EVALUATORS, PROBABILITY_TIE, personalModel, SKILL_LEVELS, STANDARD_PROFILE, bestRoute, chartAgreement, customProfile, formatRoute,
   gaussianModel, hitRates, label, type EvaluatorId, type StrategyOptions, type StrategyProfile,
 } from '@dft/core';
 import { MIN_CALIBRATION_DARTS, calibrateSkill, type Calibration } from '@dft/modes';
 import { useRepos } from '../../app/repos';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
+import { MIN_DOUBLE_DARTS } from '@dft/modes';
 import { RouteChips } from '../../components/RouteChips';
 import { useSettings } from '../../app/profile';
 
@@ -17,6 +18,7 @@ const HELP: Record<EvaluatorId, string> = {
   'target-size': 'Prefer big targets: singles over trebles, trebles over the bull.',
   'board-flow': 'Stay in one area of the board between darts.',
   preference: 'Finish on your favourite doubles.',
+  'your-doubles': 'Finish on doubles you hit better than your scatter predicts (from your darts).',
 };
 
 type Weights = Record<EvaluatorId, number>;
@@ -65,8 +67,9 @@ export function Strategy() {
   const overrides = Object.fromEntries(
     (Object.keys(standard) as EvaluatorId[]).filter((k) => weights[k] !== standard[k]).map((k) => [k, weights[k]]),
   ) as Partial<Weights>;
-  const profile: StrategyProfile = customProfile({ name: 'You', weights: overrides, favouriteDoubles: favs });
-  const opts: StrategyOptions = { profile, ...(engine === 'skill' ? { throwModel: gaussianModel(skill.sigma) } : {}) };
+  const ratios = settings && settings.useMyDoubles !== false && settings.doubleRatios && Object.keys(settings.doubleRatios).length ? settings.doubleRatios : null;
+  const profile: StrategyProfile = customProfile({ name: 'You', weights: overrides, favouriteDoubles: favs, doubleRatios: ratios });
+  const opts: StrategyOptions = { profile, ...(engine === 'skill' ? { throwModel: ratios ? personalModel(gaussianModel(skill.sigma), ratios) : gaussianModel(skill.sigma) } : {}) };
   const profileKey = `${JSON.stringify(profile)}|${engine}|${skill.sigma}`;
 
   // Preview is ~0.3 s of ranking work: wait until the sliders rest.
@@ -167,7 +170,7 @@ export function Strategy() {
 
       <fieldset>
         <legend>What counts how much</legend>
-        {HEURISTIC_EVALUATORS.map((e) => (
+        {HEURISTIC_EVALUATORS.filter((e) => e.id !== 'your-doubles').map((e) => (
           <label key={e.id} className="weight">
             <span className="weight-head">
               <strong>{e.label}</strong>
@@ -183,6 +186,8 @@ export function Strategy() {
         ))}
         <button type="button" className="ghost" onClick={() => change(() => setWeights(standard))}>Reset to standard</button>
       </fieldset>
+
+      <YourDoublesInRoutes />
 
       <section className="explainer" aria-label="Preview">
         <h3>Effect</h3>
@@ -220,3 +225,37 @@ export function Strategy() {
     </div>
   );
 }
+
+/** Your measured doubles in route advice (phase 15): what was measured, and a switch. */
+function YourDoublesInRoutes() {
+  const [settings, save] = useSettings();
+  if (!settings) return null;
+  const on = settings.useMyDoubles !== false;
+  const entries = Object.entries(settings.doubleRatios ?? {}).map(([k, r]) => [Number(k), r] as const).sort((a, b) => b[1] - a[1]);
+  const name = (n: number) => (n === 25 ? 'Bull' : `D${n}`);
+  return (
+    <section className="card your-doubles" aria-label="Your doubles in routes">
+      <h2>Your doubles in routes</h2>
+      <p className="muted small">
+        From every dart you aimed at a double: how often you hit it compared with a player of your scatter. Routes lean toward the
+        doubles you hit well and away from the ones you miss. Needs {MIN_DOUBLE_DARTS} darts at a double; few darts count only a little.
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={on} onChange={(e) => void save({ ...settings, useMyDoubles: e.target.checked })} /> Use my measured doubles
+      </label>
+      {entries.length ? (
+        <ul className="ratio-list">
+          {entries.map(([n, r]) => (
+            <li key={n} className={r >= 1 ? 'good' : 'weak'}>
+              <span className="chip">{name(n)}</span>
+              <span>{r >= 1 ? `${r.toFixed(2)}× as often as predicted` : `only ${r.toFixed(2)}× as often as predicted`}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">No double differs clearly from your scatter yet: routes follow your scatter alone. <a href="#/doubles">Your doubles</a></p>
+      )}
+    </section>
+  );
+}
+

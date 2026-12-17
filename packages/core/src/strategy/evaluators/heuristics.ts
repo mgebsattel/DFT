@@ -220,6 +220,34 @@ export const preference: Evaluator<{ favourite: boolean }> = {
   },
 };
 
+// ─── Your measured doubles (phase 15) ─────────────────────────────────────────
+
+/** How far a ratio moves the score: 1.6 (or more) → 1, 1 → 0.5, 0.4 (or less) → 0. */
+const RATIO_SPAN = 1.2;
+
+interface DoublesEvidence { double: string | null; ratio: number | null }
+
+export const yourDoubles: Evaluator<DoublesEvidence> = {
+  id: 'your-doubles',
+  label: 'Your doubles',
+  evaluate(route, ctx: EvalContext): EvalResult<DoublesEvidence> {
+    const ratios = ctx.profile.doubleRatios;
+    const fin = last(route);
+    const n = doubleNumber(fin);
+    // Without measured doubles every route scores the same (0), so the ranking is untouched.
+    if (!ratios || !Object.keys(ratios).length || n === null) return { score: 0, detail: '', evidence: { double: n === null ? null : label(fin), ratio: null } };
+    const ratio = ratios[n] ?? null;
+    const score = Math.max(0, Math.min(1, 0.5 + ((ratio ?? 1) - 1) / RATIO_SPAN));
+    const detail = ratio === null ? '' : ratio >= 1 ? `you hit ${label(fin)} ${ratio.toFixed(2)}× as often as your scatter predicts` : `you hit ${label(fin)} only ${ratio.toFixed(2)}× as often as your scatter predicts`;
+    return { score, detail, evidence: { double: label(fin), ratio } };
+  },
+  explainAdvantage(b, w) {
+    const rb = b.result.evidence.ratio ?? 1, rw = w.result.evidence.ratio ?? 1;
+    const db = b.result.evidence.double, dw = w.result.evidence.double;
+    return `${q(b.route)} finishes on ${db}, ${q(w.route)} on ${dw}: from your darts you hit ${db} ${rb.toFixed(2)}× and ${dw} ${rw.toFixed(2)}× as often as your scatter predicts.`;
+  },
+};
+
 export const HEURISTIC_EVALUATORS: readonly Evaluator[] = Object.freeze([
-  fewestDarts, doubleQuality, missTolerance, targetSize, boardFlow, preference,
+  fewestDarts, doubleQuality, missTolerance, targetSize, boardFlow, preference, yourDoubles,
 ] as Evaluator[]);

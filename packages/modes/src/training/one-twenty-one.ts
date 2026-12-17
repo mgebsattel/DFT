@@ -10,7 +10,7 @@ import {
 import type { GameMode, ModeSummary } from '../game-mode';
 import { strategyOptions, type CheckoutDrillConfig } from '../checkout-drill/checkout-drill';
 
-export interface OneTwentyOneConfig extends Pick<CheckoutDrillConfig, 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec'> {
+export interface OneTwentyOneConfig extends Pick<CheckoutDrillConfig, 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec' | 'doubleRatios'> {
   readonly start: number;
   /** Visits (of 3 darts) per target: 3 = the classic 9 darts. */
   readonly visits: 1 | 2 | 3;

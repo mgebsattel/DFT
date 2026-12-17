@@ -1,54 +1,94 @@
 # DFT – Darts Finish Trainer
 
-Train darts checkouts: random finishes in a range or a finish of your choice, the recommended route,
-**why** it beats the alternatives, and re-planning after every dart. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+An offline darts training app (PWA) that runs in the browser and installs on a phone's home screen.
+It started as a checkout trainer and now covers finishing, set-ups, scoring, doubles, X01 and training games.
+It explains **why** a route is best, adapts the advice to how you actually throw, and keeps your stats, goals and
+bests on the device.
 
-## Setup
+**Live:** https://mgebsattel.github.io/DFT/ · Design and status per phase: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
+Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
+
+## What it does
+
+**Finishing**
+- **Checkout trainer:** random finishes in a range, your weakest finishes, or one you choose.
+  - Quiz mode: name the route.
+  - At the board: enter each dart and get a new plan after every miss.
+  - Finishes in 3, 6 or 9 darts; partial credit for close answers.
+- **Explore:** the best route for any score, why it beats the alternatives, and a decision tree for "if I miss?".
+- **Set-up trainer:** what to score from 171–300 so you leave a good finish.
+- **121 ladder:** finish the target and it goes up by one; a miss drops you back.
+
+**Scoring and doubles**
+- **Scoring trainer:** visits at a treble with a one-tap aim switch, average, 100+/140+/180s.
+  It also shows where to aim for your scatter (e.g. T19 beats T20 from about 17 mm).
+- **Doubles report:** your hit rate on every double from every mode, compared with what your scatter predicts, and where the misses go.
+- **Training games:** Around the Clock (normal, jump by ring, jump by value, bulls to finish), Bob's 27, Cricket.
+
+**Games**
+- **X01:** 301/501/…, legs and sets, in/out rules, against other profiles or the computer, with optional hints.
+
+**Advice tuned to you**
+- **Two strategy engines:**
+  - *Standard*: like a checkout chart, with criteria weights you can change. It agrees with a reference chart on 93.8% of finishes.
+  - *My skill*: the route with the highest chance to finish for a player who scatters like you.
+- **Calibrated from your darts:** with board input, your scatter and aim bias are fitted automatically.
+- **Your doubles in routes:** routes lean toward the doubles you hit better than your scatter predicts. You can switch this off on the Strategy page (⚙).
+- **Favourite doubles** and your own criteria weights.
+
+**Progress**
+- **Today's training** on the home page: warm-up, scoring, your weakest doubles and finishes, and the 121 ladder.
+- **Goals and streaks:** weekly goals (training days, scoring average, doubles rate) and a streak of training days.
+- **Personal bests** on Stats, with "New best" on game summaries.
+- **Stats and Insights:** weakest finishes, hit rates against your scatter, what your choices cost, scoring vs finishing, pressure, weekly trend.
+- **Where your darts land:** heat map, distance to the aim, drift and grouping.
+- **Profiles:** several players on one device, each with their own sessions and settings.
+
+## Install on your phone
+
+1. Open https://mgebsattel.github.io/DFT/ on the phone.
+2. Install it:
+   - iPhone (Safari): Share → **Add to Home Screen**.
+   - Android (Chrome): menu → **Install app**.
+
+It then starts full screen and works without internet. New versions load by themselves the next time the app
+starts online. The version stamp is at the bottom of the Strategy page.
+
+**Your data stays on the device.** Phone and computer don't share sessions or settings.
+- **Back up** from the reminder on the home or Play page. On iPhone, use Save to Files / iCloud Drive.
+- **Move data** with History → Export / Import.
+- **On iPhone, use the home-screen app** rather than the Safari tab: Safari may clear data of websites that
+  aren't opened for a few weeks. Deleting the home-screen app deletes its data too.
+
+## Run it locally
 
 ```bash
 npm install
 ```
-
-## App
-
 ```bash
-npm run dev        # http://localhost:5173
-npm run build      # the finished app (static files) in apps/web/dist
-npm run preview -w @dft/web -- --base /dft/   # try the build as a host would serve it: http://localhost:4173/dft/
+npm run dev
 ```
 
-## On your phone
+The dev server runs at http://localhost:5173. To test on a phone on the same Wi-Fi, run `npm run dev -- --host` and
+open the "Network" address it prints. That can't be installed as an app, because phones require HTTPS for that.
 
-**Quick test on your home Wi-Fi** (Mac and phone on the same network): run `npm run dev -- --host` and open
-the "Network" address it prints on the phone. Works fully, but only while the Mac runs it, and it can't be
-installed as an app (phones only allow that over HTTPS).
+```bash
+npm run build
+```
 
-**As an app, offline and on the home screen:** publish `apps/web/dist` on any static host with HTTPS. The build
-uses relative paths, so it works at a domain root or in a sub-folder.
+The build puts static files in `apps/web/dist`. It uses relative paths, so any static HTTPS host works, at the root
+or in a sub-folder. To try the build as GitHub Pages serves it (http://localhost:4173/dft/):
 
-1. `npm run build`
-2. Publish `apps/web/dist`, for example:
-   - **Netlify Drop**: drag the `dist` folder onto https://app.netlify.com/drop (free account; you get an
-     address like `https://name.netlify.app`).
-   - **Cloudflare Pages**: Workers & Pages → Create → Pages → upload the `dist` folder.
-   - **GitHub Pages** (set up in this project): `.github/workflows/deploy.yml` checks, builds and publishes
-     the app on every push to `main`. Once, in the repository: Settings → Pages → Source: **GitHub Actions**.
-     The app then runs at `https://<user>.github.io/<repo>/`; each push is online about two minutes later
-     (progress in the repository's Actions tab).
-3. Open the address on the phone once, then install it:
-   - iPhone (Safari): Share → **Add to Home Screen**.
-   - Android (Chrome): menu → **Install app**.
+```bash
+npm run preview -w @dft/web -- --base /dft/
+```
 
-After that it starts full-screen like an app and works without internet. To update: build and upload again.
-The app picks up the new version the next time it starts online.
-
-**Your data stays on the device.** Phone and computer don't share sessions or settings. Move them with
-History → Export / Import. On iPhone, use the home-screen app rather than the Safari tab: Safari may clear data of
-websites not opened for a few weeks. An occasional export is a good backup.
+**Deployment:** every push to `main` runs typecheck, tests and build in GitHub Actions (`.github/workflows/deploy.yml`)
+and publishes `apps/web/dist` to GitHub Pages, about two minutes later.
 
 App icons are rendered from the logo by `npx tsx scripts/make-icons.ts` (into `apps/web/public`).
 
-## Command-line trainer (phase 0)
+## Command-line tool
 
 ```bash
 npm run dft -- explain 81                                  # route, reasons, comparison table, miss tree
@@ -64,14 +104,27 @@ Dart input: `T20 D16 S5 5 25 Bull Miss`. Type `q` to quit a drill.
 ## Development
 
 ```bash
-npm test          # all tests: regression suite, roadmap specs, route-quality ratchet
-npm run progress  # progress report per roadmap phase + route quality vs reference chart
+npm test
+```
+```bash
 npm run typecheck
 ```
+```bash
+npm run progress
+```
 
-- `packages/core` – pure darts logic, no UI or I/O: board, X01 rules, solver, evaluators, ranker, explainer
-- `packages/modes` – game/training modes as pure reducers over dart events (checkout drill)
-- `packages/storage` – repositories for sessions and settings (in-memory, IndexedDB)
-- `apps/web` – the PWA
-- `apps/cli` – command-line harness on top of `@dft/core`
-- `tests/roadmap` – acceptance specs per roadmap phase (`it.todo` = planned)
+- `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
+- `npm run progress` reports each roadmap phase (0–15) and the route quality against the reference chart.
+
+| Folder | Contents |
+|---|---|
+| `packages/core` | Pure darts logic, no UI or I/O: board, X01 rules, route search, evaluators, explainer, set-up advice, probability engine (throw models, checkout and leg solvers) |
+| `packages/modes` | Game and training modes as pure reducers over dart events, plus analysis: calibration, insights, doubles report, training plan, goals and bests |
+| `packages/storage` | Sessions, settings and profiles (in-memory and IndexedDB), export/import |
+| `apps/web` | The PWA (React) |
+| `apps/cli` | Command-line tool on top of `@dft/core` |
+| `tests/roadmap`, `apps/web/test` | Acceptance specs per roadmap phase (logic and UI) |
+| `scripts/progress.ts` | The progress report |
+
+New features follow the phase workflow in [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md): specs first, then
+code, then a status section in ARCHITECTURE.

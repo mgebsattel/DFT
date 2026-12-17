@@ -28,7 +28,7 @@ export function RouteExplainer({ explanation: e, alternatives = 4 }: { explanati
       <div className="explainer-head">
         <div>
           <div className="eyebrow">Best from {e.remaining} · {e.dartsLeft} dart{e.dartsLeft === 1 ? '' : 's'}</div>
-          <RouteChips route={labels(e.recommended.route)} size="lg" />
+          <div aria-label="Recommended route"><RouteChips route={labels(e.recommended.route)} size="lg" /></div>
         </div>
         <div className="muted small">{e.routeCount} legal routes</div>
       </div>

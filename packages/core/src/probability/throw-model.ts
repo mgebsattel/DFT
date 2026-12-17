@@ -119,10 +119,47 @@ export function ellipticalModel(spec: ThrowSpec): ThrowModel {
   return buildModel(`ell-${t.sx}-${t.sy}-${t.bx}-${t.by}`, t);
 }
 
-/** The model for a stored skill: an elliptical spec if there is one, else the circular σ. */
-export function throwModelFor(skill: { throwSigma?: number | null; throwSpec?: ThrowSpec | null }): ThrowModel | undefined {
-  if (skill.throwSpec) return ellipticalModel(skill.throwSpec);
-  return skill.throwSigma ? gaussianModel(skill.throwSigma) : undefined;
+/**
+ * A model that hits each double as often as you measurably do (phase 15): for a dart aimed at a double (25 = the
+ * bull), the chance of hitting it is the base chance × your ratio (capped at 95%), and the rest of the base
+ * outcomes share what is left in proportion. Everything else is the base model.
+ */
+export function personalModel(base: ThrowModel, ratios: Readonly<Record<number, number>>): ThrowModel {
+  const entries = Object.entries(ratios).map(([k, r]) => [Number(k), r] as const).filter(([, r]) => r !== 1).sort((a, b) => a[0] - b[0]);
+  if (!entries.length) return base;
+  const id = `${base.id}|d:${entries.map(([k, r]) => `${k}=${r}`).join(',')}`;
+  const hit = modelCache.get(id);
+  if (hit) return hit;
+  const ratioOf = new Map(entries);
+  const table = new Map<Segment, readonly LandingOutcome[]>();
+  const lookup = new Map<Segment, Map<Segment, number>>();
+  for (const aim of ALL_TARGETS) {
+    const n = aim.ring === 'DB' ? 25 : aim.ring === 'D' ? aim.number! : null;
+    const r = n === null ? undefined : ratioOf.get(n);
+    if (r === undefined) continue;
+    const p0 = base.p(aim, aim);
+    const p1 = Math.min(0.95, p0 * r);
+    const rest = 1 - p0 > 0 ? (1 - p1) / (1 - p0) : 0;
+    const list = base.outcomes(aim).map((o) => ({ segment: o.segment, p: o.segment === aim ? p1 : o.p * rest })).sort((a, b) => b.p - a.p);
+    table.set(aim, Object.freeze(list));
+    lookup.set(aim, new Map(list.map((o) => [o.segment, o.p])));
+  }
+  const model: ThrowModel = Object.freeze({
+    id,
+    sigma: base.sigma,
+    spec: base.spec,
+    outcomes: (aim: Segment) => table.get(aim) ?? base.outcomes(aim),
+    p: (aim: Segment, h: Segment) => (lookup.has(aim) ? lookup.get(aim)!.get(h) ?? 0 : base.p(aim, h)),
+  });
+  if (modelCache.size > 64) modelCache.clear();
+  modelCache.set(id, model);
+  return model;
+}
+
+/** The model for a stored skill: an elliptical spec if there is one, else the circular σ; with your measured doubles if given. */
+export function throwModelFor(skill: { throwSigma?: number | null; throwSpec?: ThrowSpec | null; doubleRatios?: Readonly<Record<number, number>> | null }): ThrowModel | undefined {
+  const base = skill.throwSpec ? ellipticalModel(skill.throwSpec) : skill.throwSigma ? gaussianModel(skill.throwSigma) : undefined;
+  return base && skill.doubleRatios && Object.keys(skill.doubleRatios).length ? personalModel(base, skill.doubleRatios) : base;
 }
 
 /** A dart that landed at a known position (dartboard input), with the target the player aimed at. */

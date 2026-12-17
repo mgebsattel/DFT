@@ -6,6 +6,7 @@ import {
   STANDARD_PROFILE, adviseSetup, throwModelFor, type ThrowSpec, canFinish, customProfile, judgeSetup, label, leaveValue, parseSegment, throwDart,
   type EvaluatorId, type OutRule, type Segment, type SetupAdvice, type StrategyOptions,
 } from '@dft/core';
+import { strategyFrom } from '../checkout-drill/checkout-drill';
 import type { GameMode, ModeSummary } from '../game-mode';
 import { nextRandom } from '../rng';
 
@@ -20,6 +21,8 @@ export interface SetupDrillConfig {
   readonly rounds: number | null;
   readonly seed: number;
   readonly favouriteDoubles: readonly number[];
+  /** Your measured doubles (phase 15), copied in at the start. */
+  readonly doubleRatios?: Readonly<Record<number, number>>;
   readonly weights?: Readonly<Partial<Record<EvaluatorId, number>>>;
   /** Scatter in mm: plan with P(checkout) for this player (phase 4). */
   readonly throwSigma?: number;
@@ -75,12 +78,7 @@ export const DEFAULT_SETUP_CONFIG: SetupDrillConfig = Object.freeze({
 }) as SetupDrillConfig;
 
 export function setupStrategy(c: SetupDrillConfig): StrategyOptions {
-  const custom = c.favouriteDoubles.length || (c.weights && Object.keys(c.weights).length);
-  return {
-    outRule: c.outRule,
-    profile: custom ? customProfile({ name: 'You', favouriteDoubles: c.favouriteDoubles, weights: c.weights }) : STANDARD_PROFILE,
-    ...(throwModelFor(c) ? { throwModel: throwModelFor(c) } : {}),
-  };
+  return strategyFrom(c);
 }
 
 /** Start scores this config can draw. */

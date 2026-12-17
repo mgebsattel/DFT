@@ -4,7 +4,7 @@ import {
   type Explanation, type Route, type StrategyOptions, type TreeBranch, type TreeNode,
 } from '@dft/core';
 import { RouteChips } from '../../components/RouteChips';
-import { useSettings } from '../../app/profile';
+import { adviceModelOf, useSettings } from '../../app/profile';
 
 const pct = (p: number) => (p >= 0.995 ? '100%' : p < 0.005 && p > 0 ? '<1%' : `${Math.round(p * 100)}%`);
 
@@ -16,7 +16,7 @@ const pct = (p: number) => (p >= 0.995 ? '100%' : p < 0.005 && p > 0 ? '<1%' : `
 export function DecisionTree({ score, darts, opts, explanation, initial }: { score: number; darts: number; opts: StrategyOptions; explanation: Explanation | null; initial?: Route | null }) {
   const [settings] = useSettings();
   const model = useMemo(
-    () => (settings ? throwModelFor({ throwSigma: settings.throwSigma, ...(settings.throwSpec ? { throwSpec: settings.throwSpec } : {}) }) ?? gaussianModel(settings.throwSigma) : null),
+    () => (settings ? adviceModelOf(settings) : null),
     [settings],
   );
   const choices = useMemo(() => {

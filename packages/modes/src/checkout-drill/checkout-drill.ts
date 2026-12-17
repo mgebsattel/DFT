@@ -43,6 +43,23 @@ export interface CheckoutDrillConfig {
   readonly throwSigma?: number;
   /** Elliptical scatter with bias (phase 6), preferred over throwSigma when set. */
   readonly throwSpec?: ThrowSpec;
+  /** Your measured doubles (phase 15): hit rate ÷ predicted, per double; copied in at the start so replays stay put. */
+  readonly doubleRatios?: Readonly<Record<number, number>>;
+}
+
+/** The strategy fields every mode stores in its config. */
+export type StrategyFields = Pick<CheckoutDrillConfig, 'outRule' | 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec' | 'doubleRatios'>;
+
+/** Strategy options from a session's stored strategy (one place for every mode, so they can't disagree). */
+export function strategyFrom(c: Omit<StrategyFields, 'favouriteDoubles'> & { favouriteDoubles?: readonly number[] }): StrategyOptions {
+  const ratios = c.doubleRatios && Object.keys(c.doubleRatios).length ? c.doubleRatios : null;
+  const custom = (c.favouriteDoubles?.length ?? 0) > 0 || (c.weights && Object.keys(c.weights).length) || ratios;
+  const model = throwModelFor({ ...(c.throwSigma !== undefined ? { throwSigma: c.throwSigma } : {}), ...(c.throwSpec ? { throwSpec: c.throwSpec } : {}), doubleRatios: ratios });
+  return {
+    outRule: c.outRule,
+    profile: custom ? customProfile({ name: 'You', favouriteDoubles: c.favouriteDoubles ?? [], ...(c.weights ? { weights: c.weights } : {}), doubleRatios: ratios }) : STANDARD_PROFILE,
+    ...(model ? { throwModel: model } : {}),
+  };
 }
 
 /** Darts and routes are stored as labels ("T20", "D16", "Bull") so events serialise as plain JSON. */
@@ -114,15 +131,8 @@ export const DEFAULT_DRILL_CONFIG: CheckoutDrillConfig = Object.freeze({
 }) as CheckoutDrillConfig;
 
 /** Strategy for a config with the drill's strategy fields (also used by 121). */
-export function strategyOptions(config: Pick<CheckoutDrillConfig, 'outRule' | 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec'>): StrategyOptions {
-  return {
-    outRule: config.outRule,
-    profile:
-      config.favouriteDoubles.length || (config.weights && Object.keys(config.weights).length)
-        ? customProfile({ name: 'You', favouriteDoubles: config.favouriteDoubles, weights: config.weights })
-        : STANDARD_PROFILE,
-    ...(throwModelFor(config) ? { throwModel: throwModelFor(config) } : {}),
-  };
+export function strategyOptions(config: StrategyFields): StrategyOptions {
+  return strategyFrom(config);
 }
 
 const labels = (r: Route | null): readonly string[] | null => (r ? r.map(label) : null);

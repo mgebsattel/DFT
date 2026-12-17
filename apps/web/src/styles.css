@@ -500,3 +500,11 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
   .topbar { padding-top: calc(1.5rem + env(safe-area-inset-top)); }
 }
 
+
+/* Your doubles in routes (phase 15) */
+.your-doubles { margin: 1rem 0; }
+.your-doubles h2 { margin-top: 0; }
+.ratio-list { list-style: none; padding: 0; margin: 0.6rem 0 0; display: grid; gap: 0.35rem; }
+.ratio-list li { display: flex; align-items: center; gap: 0.6rem; }
+.ratio-list li.good .chip { border-color: var(--green); }
+.ratio-list li.weak .chip { border-color: var(--red); }

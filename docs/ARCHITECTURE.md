@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: proposal · 2026-12-16
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–15 are built; what each one delivered is in its status section (§14, §16–§30).
 
 ## 1. Goals
 
@@ -155,6 +155,7 @@ interface Explanation {
 | **Bull avoidance** | Penalises aiming at the bull for setup darts (lower hit rate for most players) | "Route via the bull is legal, but S/T on 20 is more forgiving." |
 | **Board area** | Rewards staying in one region (less re-aiming) | "T20 → D20 keeps you at the top of the board." |
 | **Personal preference** | Favourite doubles and avoided segments from the user profile | "You prefer D16, so 56 → T8 D16 ranks above T16 D4." |
+| **Your doubles** (phase 15) | Your measured hit rate on the finishing double ÷ what your scatter predicts; weight 0 until there are measured doubles | "You hit D16 1.40× and D20 0.60× as often as your scatter predicts." |
 
 Weights live in a **strategy profile** (`'standard' | 'conservative' | 'custom'`), so the same engine can reproduce the common checkout charts or adapt to you.
 
@@ -283,6 +284,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **12 – Scoring trainer** ✅ | Visits at a treble with a one-tap aim switch (bed blocked → T19), average, 100+/140+/180, treble and number rates per aim; where to aim for your scatter (expected points per visit for every treble and the bull) |
 | **13 – Goals, streaks & bests** ✅ | Streak of training days, weekly goals (training days, scoring average, doubles rate) on the home page, personal bests per comparable kind on Stats, "New best" on game summaries |
 | **14 – Around the Clock variants** ✅ | Jump by ring (double skips one number, treble two), jump by value (to the number after what you scored), bulls to finish (outer 1, bull 2) |
+| **15 – Routes from your doubles** ✅ | Measured hit rate ÷ predicted per double feeds both engines (personal throw model; "your doubles" criterion), set-ups included; kept up to date, stored per session, switchable on Strategy |
 
 ## 13. Key design decisions (summary)
 
@@ -658,4 +660,28 @@ questions: `docs/PHASE-8-PLAN.md`.
   - Play: a jumps line and "Bulls: n of m".
   - Fixed: a phase 9 rule (`.target [aria-label='Target']`) made the big target number small in Around the Clock and Bob's 27; it now only styles 121's label.
 - Specs: `tests/roadmap/phase-14-atc.test.ts` (7), `apps/web/test/phase-14-ui.test.tsx` (1).
+
+## 30. Phase 15 status (2026-12-17)
+
+**Routes from your doubles.**
+
+- **Ratios.** `doubleRatios(report)` in `analysis/doubles.ts` gives, per double with ≥ `MIN_DOUBLE_DARTS` (15) darts, the hit rate ÷ the plain model's prediction.
+  - It is pulled toward 1 with `RATIO_PRIOR_DARTS` (30), clamped to 0.6–1.6 and rounded to 0.05; ratios of 1 are left out.
+  - **Always measure with the plain model** (`modelOf`, `computeInsights`, `doublesReport`). Measured against itself, every double would read 1 and the feature would erase itself; a UI spec runs the refresh twice to check it doesn't drift.
+- **Core.** `StrategyProfile.doubleRatios?`; `customProfile({doubleRatios})` sets the weight of the new criterion `your-doubles` to `YOUR_DOUBLES_WEIGHT` (1).
+  - `STANDARD_PROFILE` has weight 0, and the criterion scores 0 without ratios, so rankings and leave values are exactly as before (spec: every score 2–170 with 1–3 darts deep-equal).
+  - With ratios the score is 0.5 + (ratio − 1)/1.2, clamped; the explanation names both doubles' ratios.
+- **Skill engine.** `personalModel(base, ratios)` scales p(aim D_n → D_n) by the ratio (cap 95%) and shares the rest of the base outcomes in proportion. Its id is `base.id|d:16=1.4,20=0.6`, so the solver caches stay apart. `throwModelFor({…, doubleRatios})` wraps automatically.
+- **Measured effect** (D20 0.6, D16 1.4):
+  - standard: 56 S16 D20 → T8 D16, 50 → S18 D16; 16 of 169 routes change; 40 stays D20;
+  - skill: 40 D20 → S8 D16, 60 → T8 D18;
+  - realistic ratios (0.8–1.2) change only 1–3 standard routes.
+  - Set-up advice follows through the profile and model.
+- **Modes.** `strategyFrom(config)` builds every mode's options in one place (checkout drill, setup drill, X01, 121). `doubleRatios` is stored in each session's config through `strategyConfig`, so replays grade against the routes that were shown.
+- **Web.**
+  - `Settings.doubleRatios` is kept current by `refreshDoubleRatios` (with the auto-calibration, not during games, saved only when changed). `Settings.useMyDoubles` (absent = on).
+  - `ratiosFromSettings`, `profileFromSettings` and `adviceModelOf` (the decision tree) use them; measuring keeps `modelOf`.
+  - Strategy: section "Your doubles in routes" with the switch (saves at once) and the ratios. The criterion has no slider.
+  - Explore's recommended route has the label "Recommended route".
+- **Specs.** `tests/roadmap/phase-15-your-doubles.test.ts` (7), `apps/web/test/phase-15-ui.test.tsx` (2).
 

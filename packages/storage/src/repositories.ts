@@ -63,6 +63,10 @@ export interface Settings {
   readonly skillSource: string;
   /** Weekly goals (phase 13), e.g. { kind: 'days', target: 4 }. Absent = the default goals. */
   readonly goals?: readonly { readonly kind: string; readonly target: number }[];
+  /** Your measured doubles (phase 15): hit rate ÷ what your scatter predicts, per double (1–20, 25 = bull). Kept up to date from your darts. */
+  readonly doubleRatios?: Readonly<Record<number, number>> | null;
+  /** Use them for routes; absent = yes. */
+  readonly useMyDoubles?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({

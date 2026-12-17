@@ -7,6 +7,7 @@ import {
   LEG_MAX_SCORE, adviseLeg, adviseSetup, applyDart, bestRoute, canFinish, customProfile, isVisitScore, throwModelFor, type ThrowSpec, isDouble, isTreble, label, parseSegment, scoreOf,
   type EvaluatorId, type InRule, type OutRule, type Segment, type StrategyOptions,
 } from '@dft/core';
+import { strategyFrom } from '../checkout-drill/checkout-drill';
 import type { GameMode, ModeSummary } from '../game-mode';
 
 export interface X01Config {
@@ -22,6 +23,8 @@ export interface X01Config {
   readonly hints: boolean;
   /** Strategy for hints, copied from the settings at start. */
   readonly favouriteDoubles?: readonly number[];
+  /** Your measured doubles (phase 15), copied in at the start. */
+  readonly doubleRatios?: Readonly<Record<number, number>>;
   readonly weights?: Readonly<Partial<Record<EvaluatorId, number>>>;
   readonly throwSigma?: number;
   /** Player index who throws first in the first leg (default 0); after that the start alternates per leg. */
@@ -115,13 +118,7 @@ function freshLeg(players: readonly X01Player[], cfg: X01Config): X01Player[] {
 }
 
 export function x01Strategy(c: X01Config): StrategyOptions {
-  return {
-    outRule: c.outRule,
-    ...(c.favouriteDoubles?.length || (c.weights && Object.keys(c.weights).length)
-      ? { profile: customProfile({ name: 'You', favouriteDoubles: c.favouriteDoubles ?? [], weights: c.weights }) }
-      : {}),
-    ...(throwModelFor(c) ? { throwModel: throwModelFor(c) } : {}),
-  };
+  return strategyFrom(c);
 }
 
 function endVisit(s: X01State, visit: Visit): X01State {
