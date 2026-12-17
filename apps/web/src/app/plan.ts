@@ -3,10 +3,10 @@
  * doesn't shift while you work through it; each item remembers the session started from it.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { gaussianModel, throwModelFor } from '@dft/core';
+import { bestScoringAims, gaussianModel, throwModelFor } from '@dft/core';
 import {
-  aroundTheClock, bobs27, doublesReport, finishStats, oneTwentyOne, trainingPlan,
-  type CheckoutDrillConfig, type DoublesReport, type DrillEvent, type PlanItem, type TrainingPlan,
+  aroundTheClock, bobs27, doublesReport, replay, finishStats, oneTwentyOne, scoring, scoringSummary, trainingPlan,
+  type CheckoutDrillConfig, type DoublesReport, type DrillEvent, type PlanItem, type ScoringConfig, type ScoringEvent, type TrainingPlan,
 } from '@dft/modes';
 import type { SessionRecord, Settings } from '@dft/storage';
 import { useRepos } from './repos';
@@ -16,9 +16,15 @@ import { strategyConfig, useSettings } from './profile';
 import { startDrill } from '../features/checkout-trainer/start';
 import { startGame } from '../features/games/session';
 
+const replayScoring = (config: ScoringConfig, events: readonly ScoringEvent[]) => replay(scoring, config, events);
+
 export const planKey = (profileId: string) => `dft.plan.${profileId}`;
 
+/** Bump when the plan gains or loses items: a plan stored today with an older version is made again. */
+const PLAN_VERSION = 2;
+
 interface StoredPlan extends TrainingPlan {
+  readonly version?: number;
   /** Item id → the session started from it today. */
   readonly started: Readonly<Record<string, string>>;
 }
@@ -62,15 +68,30 @@ export function usePlan() {
       .filter((r) => r.modeId === oneTwentyOne.id && r.finished && typeof (r.summary as { highest?: unknown } | null)?.highest === 'number')
       .sort((a, b) => a.createdAt - b.createdAt)
       .map((r) => (r.summary as { highest: number }).highest);
-    const p = trainingPlan({ doubles: doublesReport(list, modelOf(s)), finishes: finishStats(drills), ladderHighs, date: today(), outRule: s.outRule ?? 'double' });
-    return { ...p, started: {} };
+    const model = modelOf(s);
+    const averages = list
+      .filter((r) => r.modeId === scoring.id)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((r) => scoringSummary(replayScoring(r.config as ScoringConfig, r.events as ScoringEvent[])))
+      .filter((x) => x.rounds >= 3 && x.average !== null)
+      .map((x) => x.average!);
+    const p = trainingPlan({
+      doubles: doublesReport(list, model), finishes: finishStats(drills), ladderHighs, date: today(), outRule: s.outRule ?? 'double',
+      scoring: { aims: bestScoringAims(model), averages },
+    });
+    return { ...p, version: PLAN_VERSION, started: {} };
   }, []);
 
   useEffect(() => {
     if (!rows || !settings) return;
     const stored = read(active.id);
-    if (stored && stored.date === today()) { setPlan(stored); return; }
-    const fresh = generate(rows, settings);
+    if (stored && stored.date === today() && stored.version === PLAN_VERSION) { setPlan(stored); return; }
+    let fresh = generate(rows, settings);
+    // Made again after an update: keep what was already started today.
+    if (stored && stored.date === today()) {
+      const ids = new Set(fresh.items.map((i) => i.id as string));
+      fresh = { ...fresh, started: Object.fromEntries(Object.entries(stored.started).filter(([id]) => ids.has(id))) };
+    }
     write(active.id, fresh);
     setPlan(fresh);
   }, [rows, settings, active.id, generate]);
@@ -96,6 +117,7 @@ export function usePlan() {
     if (st.modeId === 'checkout-drill') record(await startDrill(repos, st.config, false));
     else if (st.modeId === 'around-the-clock') record(await startGame(repos, aroundTheClock, st.config));
     else if (st.modeId === 'bobs-27') record(await startGame(repos, bobs27, st.config));
+    else if (st.modeId === 'scoring') record(await startGame(repos, scoring, st.config));
     else record(await startGame(repos, oneTwentyOne, { ...st.config, ...strategyConfig(settings) }));
   }
 

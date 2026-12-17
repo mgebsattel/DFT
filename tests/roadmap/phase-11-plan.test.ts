@@ -62,13 +62,14 @@ describe('Phase 11 – your doubles', () => {
 describe('Phase 11 – training plan', () => {
   const empty: DoublesReport = doublesReport([], model);
 
-  it('without data: a warm-up, every double measured, a finishing drill and the 121 ladder', () => {
+  it('without data: a warm-up, scoring, every double measured, a finishing drill and the 121 ladder', () => {
     const p = trainingPlan({ doubles: empty, finishes: {}, ladderHighs: [], date: '2026-12-18' });
-    expect(p.items.map((i) => i.id)).toEqual(['warmup', 'doubles', 'finishing', 'ladder']);
+    expect(p.items.map((i) => i.id)).toEqual(['warmup', 'scoring', 'doubles', 'finishing', 'ladder']);
     expect(p.items[0]!.start.modeId).toBe(aroundTheClock.id);
-    expect(p.items[1]!.start.modeId).toBe(bobs27.id); // measures all doubles
-    expect(p.items[2]!.start).toMatchObject({ modeId: 'checkout-drill', config: { style: 'board' } });
-    expect(p.items[3]!.start).toMatchObject({ modeId: oneTwentyOne.id });
+    expect(p.items[1]!.start).toMatchObject({ modeId: 'scoring', config: { aim: 'T20', rounds: 10 } }); // no scatter given: T20
+    expect(p.items[2]!.start.modeId).toBe(bobs27.id); // measures all doubles
+    expect(p.items[3]!.start).toMatchObject({ modeId: 'checkout-drill', config: { style: 'board' } });
+    expect(p.items[4]!.start).toMatchObject({ modeId: oneTwentyOne.id });
     for (const i of p.items) expect(i.why.length).toBeGreaterThan(10);
   });
 

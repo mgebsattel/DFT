@@ -30,7 +30,7 @@ describe('Phase 11 – plan and doubles in the app', () => {
     await go('');
     const plan = await screen.findByRole('region', { name: "Today's training" });
     const items = within(plan).getAllByRole('listitem');
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     expect(items[0]).toHaveTextContent(/Warm-up/);
     await user.click(within(items[0]!).getByRole('button', { name: 'Start' }));
     expect(await screen.findByLabelText('Target')).toHaveTextContent('1'); // Around the Clock

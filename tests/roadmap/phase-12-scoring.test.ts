@@ -1,7 +1,7 @@
 /** Phase 12 – scoring trainer: visits at a treble, your average, and where to aim for your scatter. */
 import { describe, expect, it } from 'vitest';
 import { bestScoringAims, expectedPoints, gaussianModel, parseSegment } from '@dft/core';
-import { MODE_REGISTRY, computeInsights, replay, scoring, thrownDarts, type ScoringEvent } from '@dft/modes';
+import { MODE_REGISTRY, computeInsights, doublesReport, replay, scoring, thrownDarts, trainingPlan, type ScoringEvent } from '@dft/modes';
 
 const darts = (aim: string, ...hits: string[]): ScoringEvent[] => hits.map((hit) => ({ type: 'dart', hit, aim }));
 
@@ -57,3 +57,23 @@ describe('Phase 12 – the scoring trainer', () => {
     expect(ins.targets.find((t) => t.aim === 'T20')).toMatchObject({ darts: 2, hits: 1 });
   });
 });
+
+describe('Phase 12 – scoring in the training plan', () => {
+  const base = { doubles: doublesReport([], gaussianModel(17)), finishes: {}, ladderHighs: [], date: '2026-12-18' };
+
+  it('aims where your scatter scores most and asks you to beat your recent average', () => {
+    const aims = bestScoringAims(gaussianModel(17));
+    const item = trainingPlan({ ...base, scoring: { aims, averages: [41.2, 47.9, 44.5] } }).items.find((i) => i.id === 'scoring')!;
+    expect(item.start).toEqual({ modeId: 'scoring', config: { aim: 'T19', rounds: 10 } });
+    expect(item.title).toMatch(/T19/);
+    expect(item.why).toMatch(/47\.9/); // your best of the recent sessions: the number to beat
+    expect(item.why).toMatch(/59\.0/); // what a player with your scatter averages there
+  });
+
+  it('without sessions it says what to expect instead', () => {
+    const item = trainingPlan({ ...base, scoring: { aims: bestScoringAims(gaussianModel(5)), averages: [] } }).items.find((i) => i.id === 'scoring')!;
+    expect(item.start).toMatchObject({ config: { aim: 'T20' } });
+    expect(item.why).toMatch(/per visit/);
+  });
+});
+

@@ -2,13 +2,14 @@
  * Today's training (phase 11): four short items built from your weak spots, each one tap from playing.
  * Pure: the app generates it once a day and keeps it, so it doesn't change while you work through it.
  */
-import { finishPool, type OutRule } from '@dft/core';
+import { finishPool, type OutRule, type ScoringAim } from '@dft/core';
 import { DEFAULT_DRILL_CONFIG, type CheckoutDrillConfig } from '../checkout-drill/checkout-drill';
 import { smoothedRate, weakestFinishes, weakestOnlyWeights, type FinishStat } from '../checkout-drill/stats';
 import type { DoublesReport } from '../analysis/doubles';
 import { aroundTheClock, type AroundTheClockConfig } from './around-the-clock';
 import { bobs27, type Bobs27Config } from './bobs-27';
 import { oneTwentyOne, type OneTwentyOneConfig } from './one-twenty-one';
+import { scoring, type ScoringConfig } from './scoring';
 
 /** A drill config without the player's strategy fields (the app adds them when it starts the item). */
 export type PlanDrillConfig = Omit<CheckoutDrillConfig, 'seed' | 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec'>;
@@ -18,10 +19,11 @@ export type PlanStart =
   | { readonly modeId: 'checkout-drill'; readonly config: PlanDrillConfig }
   | { readonly modeId: 'around-the-clock'; readonly config: AroundTheClockConfig }
   | { readonly modeId: 'bobs-27'; readonly config: Bobs27Config }
-  | { readonly modeId: '121'; readonly config: PlanLadderConfig };
+  | { readonly modeId: '121'; readonly config: PlanLadderConfig }
+  | { readonly modeId: 'scoring'; readonly config: ScoringConfig };
 
 export interface PlanItem {
-  readonly id: 'warmup' | 'doubles' | 'finishing' | 'ladder';
+  readonly id: 'warmup' | 'scoring' | 'doubles' | 'finishing' | 'ladder';
   readonly title: string;
   /** Why this, for you, today. */
   readonly why: string;
@@ -43,6 +45,8 @@ export interface PlanInput {
   readonly ladderHighs: readonly number[];
   readonly date: string;
   readonly outRule?: OutRule;
+  /** Where to aim for points with your scatter (`bestScoringAims`), and the averages of your recent scoring sessions, oldest first. */
+  readonly scoring?: { readonly aims: readonly ScoringAim[]; readonly averages: readonly number[] };
 }
 
 const ROUNDS = 10;
@@ -62,6 +66,20 @@ export function trainingPlan(input: PlanInput): TrainingPlan {
     id: 'warmup', title: 'Warm-up: Around the Clock', size: '21 targets',
     why: 'Find your rhythm before anything counts: 1 to 20 and the bull, any segment.',
     start: { modeId: aroundTheClock.id as 'around-the-clock', config: { ring: 'any', includeBull: true } },
+  });
+
+  // Scoring: where your scatter scores most; beat your best recent average.
+  const best = input.scoring?.aims[0] ?? null;
+  const aim = best?.aim ?? 'T20';
+  const recent = (input.scoring?.averages ?? []).slice(-3);
+  const t20 = input.scoring?.aims.find((a) => a.aim === 'T20');
+  const whyAim = !best ? '' : aim === 'T20'
+    ? ` A player with your scatter averages ${best.perVisit.toFixed(1)} per visit there.`
+    : ` With your scatter ${aim} scores most: ${best.perVisit.toFixed(1)} per visit${t20 ? `, T20 ${t20.perVisit.toFixed(1)}` : ''}.`;
+  items.push({
+    id: 'scoring', title: `Scoring: ${aim}`, size: `${ROUNDS} visits`,
+    why: (recent.length ? `Beat your best recent average, ${Math.max(...recent).toFixed(1)}.` : 'Most darts in a leg are scoring darts.') + whyAim,
+    start: { modeId: scoring.id as 'scoring', config: { aim, rounds: ROUNDS } },
   });
 
   // Doubles: your two weakest (with enough darts), round and round; else measure them all with Bob's 27.
@@ -100,14 +118,14 @@ export function trainingPlan(input: PlanInput): TrainingPlan {
   }
 
   // Ladder: start just below your recent best so the climb is a stretch, not a grind.
-  const recent = input.ladderHighs.slice(-3);
-  const best = recent.length ? Math.max(...recent) : null;
-  const start = best === null ? 101 : Math.max(61, Math.min(160, best - 10));
+  const highs = input.ladderHighs.slice(-3);
+  const high = highs.length ? Math.max(...highs) : null;
+  const start = high === null ? 101 : Math.max(61, Math.min(160, high - 10));
   items.push({
     id: 'ladder', title: `121 ladder from ${start}`, size: `${ROUNDS} targets`,
-    why: best === null
+    why: high === null
       ? 'Finish in 9 darts and the target goes up by one: how high can you climb?'
-      : `Your recent best is ${best}: start a little below and push past it.`,
+      : `Your recent best is ${high}: start a little below and push past it.`,
     start: { modeId: oneTwentyOne.id as '121', config: { start, visits: 3, onMiss: 'safe', rounds: ROUNDS, outRule } },
   });
 
