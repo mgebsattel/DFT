@@ -19,6 +19,7 @@ import { strategyConfig } from '../../app/profile';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { startGame, useGame } from './session';
 import { OneTwentyOneScreen, OneTwentyOneSetup } from './OneTwentyOne';
+import { ScoringScreen, ScoringSetup } from './Scoring';
 
 const rates = (levelId: string) => {
   const l = Object.values(SKILL_LEVELS).find((x) => x.id === levelId);
@@ -39,6 +40,7 @@ export function GameSetup({ modeId }: { modeId: string }) {
     case 'x01': return <X01Setup />;
     case 'around-the-clock': return <AtcSetup />;
     case '121': return <OneTwentyOneSetup />;
+    case 'scoring': return <ScoringSetup />;
     case 'bobs-27': return <BobsSetup />;
     case 'cricket': return <CricketSetup />;
     default: return <div className="page"><p>Unknown game.</p></div>;
@@ -210,6 +212,7 @@ export function GameScreen({ id, modeId }: { id: string; modeId: string }) {
     case 'x01': return <X01Screen id={id} />;
     case 'around-the-clock': return <AtcScreen id={id} />;
     case '121': return <OneTwentyOneScreen id={id} />;
+    case 'scoring': return <ScoringScreen id={id} />;
     case 'bobs-27': return <BobsScreen id={id} />;
     case 'cricket': return <CricketScreen id={id} />;
     default: return <div className="page"><p>Unknown game.</p></div>;

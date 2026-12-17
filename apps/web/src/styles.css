@@ -450,7 +450,18 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 @media (max-width: 420px) {
   .doubles-table { font-size: 0.85rem; }
   .doubles-table th, .doubles-table td { padding: 0.35rem 0.3rem; }
-  .doubles-table th:last-child, .doubles-table td:last-child { display: none; }
+  .doubles-page .doubles-table th:last-child, .doubles-page .doubles-table td:last-child { display: none; }
   .plan-item { grid-template-columns: 1.3rem 1fr; }
   .plan-item > button { grid-column: 2; justify-self: start; }
 }
+
+/* Scoring trainer (phase 12) */
+.scoring-advice { margin: 0.8rem 0 1rem; }
+.scoring-advice h2 { margin-top: 0; }
+.aim-ranking { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.35rem; }
+.aim-ranking li { display: grid; grid-template-columns: 3.4rem 1fr auto; gap: 0.6rem; align-items: center; }
+.aim-ranking .bar { height: 0.45rem; border-radius: 999px; background: linear-gradient(90deg, var(--green) var(--w), var(--surface-2) var(--w)); }
+.aim-ranking li:not(.best) .bar { opacity: 0.55; }
+.aim-switch { margin: 0.6rem 0; display: flex; }
+.aim-switch > button { flex: 1; }
+.aim-table { margin: 0.6rem 0; }

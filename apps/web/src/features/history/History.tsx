@@ -37,6 +37,7 @@ function scoreText(r: Row): string {
     const targets = (r.config as { targets?: readonly number[] }).targets;
     return targets ? `${String(s.darts)} darts · ${targets.length} targets` : `${String(s.darts)} darts`;
   }
+  if (r.modeId === 'scoring') return s.average == null ? '–' : `Ø ${(s.average as number).toFixed(1)}`;
   if (r.modeId === '121') return s.highest == null ? `0/${s.rounds}` : `up to ${String(s.highest)}`;
   if (r.modeId === 'cricket') return s.marksPerRound == null ? '–' : `${(s.marksPerRound as number).toFixed(1)} MPR`;
   return `${s.successes}/${s.rounds}`;

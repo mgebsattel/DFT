@@ -441,7 +441,7 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
     suggestions.push({
       text: `Practise ${t.aim}`,
       why: `You hit it ${pct(t.rate)} of the time; with your scatter ${pct(t.expected)} is normal.`,
-      route: t.aim.startsWith('D') || t.aim === 'Bull' ? 'train' : 'play/around-the-clock',
+      route: t.aim.startsWith('D') || t.aim === 'Bull' ? 'train' : t.aim.startsWith('T') ? 'play/scoring' : 'play/around-the-clock',
     });
   }
   if (suggestedFavourites.length) {
@@ -469,7 +469,7 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
     const scoring = legs.yours.scoringDarts - legs.expected.scoringDarts;
     const fin = legs.yours.finishingDarts - legs.expected.finishingDarts;
     if (fin > 1.5 && fin >= scoring) suggestions.push({ text: 'Work on finishing', why: `You need ${fin.toFixed(1)} more darts from 170 down than a player with your scatter.`, route: 'train' });
-    else if (scoring > 1.5) suggestions.push({ text: 'Work on scoring', why: `You need ${scoring.toFixed(1)} more darts to get to 170 than a player with your scatter.`, route: 'play/around-the-clock' });
+    else if (scoring > 1.5) suggestions.push({ text: 'Work on scoring', why: `You need ${scoring.toFixed(1)} more darts to get to 170 than a player with your scatter.`, route: 'play/scoring' });
   }
   const bogeyRate = finishing.bogeyRate;
   if (bogeyRate !== null && lowEnds >= 10 && bogeyRate > 0.1) {

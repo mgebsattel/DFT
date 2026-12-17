@@ -6,6 +6,7 @@ export const MODE_REGISTRY: readonly ModeInfo[] = Object.freeze([
   { id: 'setup-drill', name: 'Setup trainer', description: 'Leave yourself a good finish from above 170 or a bogey number.', status: 'available', phase: 3 },
   { id: '121', name: '121', description: 'Checkout ladder: finish in 9 darts and the target goes up by one.', status: 'available', phase: 9 },
   { id: 'x01', name: 'X01', description: '501 / 301 legs and sets, solo or against others.', status: 'available', phase: 5 },
+  { id: 'scoring', name: 'Scoring trainer', description: 'Visits at T20 or wherever scores most for you: average, tons and 180s.', status: 'available', phase: 12 },
   { id: 'around-the-clock', name: 'Around the Clock', description: 'Hit 1 to 20 and the bull in order.', status: 'available', phase: 5 },
   { id: 'bobs-27', name: "Bob's 27", description: 'Doubles practice: start on 27, gain or lose by double.', status: 'available', phase: 5 },
   { id: 'cricket', name: 'Cricket', description: 'Close 15–20 and the bull.', status: 'available', phase: 5 },

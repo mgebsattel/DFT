@@ -17,3 +17,4 @@ export * from './analysis/throws';
 export * from './analysis/choices';
 export * from './analysis/doubles';
 export * from './training/plan';
+export * from './training/scoring';

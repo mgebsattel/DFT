@@ -280,6 +280,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **9 – 121 checkout ladder** ✅ | Finish the target within 9 darts (or 3/6) and it goes up by one; a miss drops back (last checkout, same target, or start). Planned dart by dart, "If I miss?" tree, ladder summary, throw analysis |
 | **10 – Automatic backup** ✅ | Backup reminder (home and Play page), one-tap backup through the share sheet (iPhone: Save to Files / iCloud Drive) or a download, every profile's settings in the file, persistent storage request |
 | **11 – Training plan & doubles** ✅ | Today's training on the home page (warm-up, your weakest doubles, your weakest finishes, the 121 ladder just below your best), kept for the day; a doubles report from every mode (rate against your scatter, where misses go, safest doubles → favourites) |
+| **12 – Scoring trainer** ✅ | Visits at a treble with a one-tap aim switch (bed blocked → T19), average, 100+/140+/180, treble and number rates per aim; where to aim for your scatter (expected points per visit for every treble and the bull) |
 
 ## 13. Key design decisions (summary)
 
@@ -595,3 +596,14 @@ questions: `docs/PHASE-8-PLAN.md`.
   4. 121 from your best of the last three games minus 10 (61–160), else 101.
 - Web: `app/plan.ts` generates the plan once a day per profile and keeps it in localStorage (`dft.plan.<profileId>`) with the session started from each item, so it doesn't shift while you play; items are to do / started (Continue) / done (finished session). `components/TrainingPlan.tsx` on the home page ("New plan" regenerates). `features/doubles/Doubles.tsx` at `#/doubles` (link from the plan): summary, safest / weakest, "Make … my favourite doubles", table. `startDrill` and `startGame` now return the new session id. Around the Clock rounds with a `targets` list stay out of the Games dashboard's best and show "N targets" in History.
 - Specs: `tests/roadmap/phase-11-plan.test.ts` (6), `apps/web/test/phase-11-ui.test.tsx` (2).
+
+## 27. Phase 12 status (2026-12-17)
+
+**Scoring trainer.**
+
+- `packages/core/src/probability/scoring.ts`: `expectedPoints(aim, model)` = Σ outcome p × `scoreOf`; `bestScoringAims(model)`: every treble and the bull, most points per visit first, cached by `model.id`. Gaussian results: σ 5 and 10 mm → T20; σ 17 and 25 → T19 just ahead of T20 (59.0 vs 58.1 at 17); σ 35 → T19, T7, T16; σ 50 → T7.
+- `packages/modes/src/training/scoring.ts`: mode `scoring`, config `{aim, rounds}` (rounds = visits, null = until "end"). Events `dart {hit, aim, at?}` (every dart stores its aim, so a switch to T19 mid-visit is counted right) and `end`. State: visits (the last may be partial), `byAim` {darts, trebles, number}. `scoringSummary`: average from darts (points / darts × 3), highest, 100+/140+/180 of full visits, treble and number rates; `successes` = 100+ visits. Darts only, no typed visit totals (they would be invisible to `thrownDarts`).
+- Wiring: registry (phase 12, in Games and practice); `thrownDarts` branch (dart in visit = position in the visit), so these darts feed your scatter, Insights and landings; Insights' "Work on scoring" and weak-treble suggestions now open the scoring trainer.
+- Web: `features/games/Scoring.tsx`. Setup: "Where to aim" (top four aims plus T20, bars per visit), start aim defaults to your best, Visits field. Play: average, this visit, last visit, 100+/180 counts, aim buttons ("Aim T20" …, aria-pressed), pad/board, End. Summary: average, best visit, 100+/140+/180s, treble %, number %, what a player with your scatter averages, table per aim, landings. History shows "Ø avg"; the Games dashboard shows the overall average and the best of sessions with 10+ visits.
+- Specs: `tests/roadmap/phase-12-scoring.test.ts` (6), `apps/web/test/phase-12-ui.test.tsx` (1).
+- Not yet: a scoring item in today's training plan.
