@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react';
+import type { CheckoutDrillConfig, CheckoutDrillSummary } from '@dft/modes';
+import type { SessionRecord } from '@dft/storage';
+import { useRepos } from '../../app/repos';
+import { useProfiles } from '../../app/profiles';
+import { navigate } from '../../app/router';
+import { describeConfig } from '../checkout-trainer/describe';
+import { describeSetupConfig } from '../setup-trainer/SetupTrainer';
+import { MODE_REGISTRY, type SetupDrillConfig, type X01Config } from '@dft/modes';
+import { exportBundle, importBundle } from '@dft/storage';
+
+type Row = SessionRecord<CheckoutDrillConfig, unknown, CheckoutDrillSummary>;
+
+function describeSession(r: Row): string {
+  switch (r.modeId) {
+    case 'checkout-drill': return describeConfig(r.config);
+    case 'setup-drill': return describeSetupConfig(r.config as unknown as SetupDrillConfig);
+    case 'x01': {
+      const c = r.config as unknown as X01Config;
+      return `X01 ${c.startScore} · ${c.players.join(' v ')}`;
+    }
+    default: return MODE_REGISTRY.find((m) => m.id === r.modeId)?.name ?? r.modeId;
+  }
+}
+
+function scoreText(r: Row): string {
+  const s = r.summary as (CheckoutDrillSummary & Record<string, unknown>) | null;
+  if (!s) return '–';
+  if (r.modeId === 'x01') {
+    const seat = r.seat ?? 0;
+    const avg = Array.isArray(s.averages) ? (s.averages[seat] as number | null) : seat === 0 ? (s.average as number | null) : null;
+    return avg == null ? '–' : `Ø ${avg.toFixed(1)}`;
+  }
+  if (r.modeId === 'bobs-27') return String(s.score);
+  if (r.modeId === 'around-the-clock') return `${String(s.darts)} darts`;
+  if (r.modeId === 'cricket') return s.marksPerRound == null ? '–' : `${(s.marksPerRound as number).toFixed(1)} MPR`;
+  return `${s.successes}/${s.rounds}`;
+}
+
+export function History() {
+  const { sessions } = useRepos();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const load = () => void sessions.list().then((r) => setRows(r as Row[]));
+  useEffect(load, [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!rows) return <div className="page"><p className="muted">Loading…</p></div>;
+  const totals = rows.filter((r) => r.modeId === 'checkout-drill' || r.modeId === 'setup-drill').reduce((t, r) => ({ rounds: t.rounds + (r.summary?.rounds ?? 0), ok: t.ok + (r.summary?.successes ?? 0) }), { rounds: 0, ok: 0 });
+
+  return (
+    <div className="page history">
+      <h1>History</h1>
+      <Transfer onImported={load} />
+      {rows.length === 0 ? (
+        <div className="empty">
+          <p className="muted">No sessions yet.</p>
+          <button className="primary" onClick={() => navigate('train')}>Start training</button>
+        </div>
+      ) : (
+        <>
+          <p className="muted">{rows.length} session{rows.length === 1 ? '' : 's'}{totals.rounds ? ` · drills: ${totals.ok}/${totals.rounds} rounds right (${Math.round((totals.ok / totals.rounds) * 100)}%)` : ''}</p>
+          <ul className="sessions">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <button className="session-main" onClick={() => navigate(`${r.modeId === 'setup-drill' ? 'setup' : r.modeId === 'checkout-drill' ? 'session' : 'game'}/${r.id}`)}>
+                  <span className="session-title">{describeSession(r)}</span>
+                  <span className="muted small">{new Date(r.createdAt).toLocaleString()} {r.finished ? '' : '· in progress'}</span>
+                </button>
+                <span className="session-score">{scoreText(r)}</span>
+                <button className="ghost small" aria-label="Delete session" onClick={() => void sessions.remove(r.id).then(load)}>✕</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Move sessions to another device: export a file here, import it there (merges; newer changes win). */
+function Transfer({ onImported }: { onImported(): void }) {
+  const repos = useRepos();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [withSettings, setWithSettings] = useState(true);
+  const [replaceSettings, setReplaceSettings] = useState(false);
+  const { profiles, active, all } = useProfiles();
+  const [everyone, setEveryone] = useState(false);
+  async function doExport() {
+    const bundle = everyone
+      ? await exportBundle({ ...all, settings: repos.settings }, { settings: withSettings, allProfiles: true })
+      : await exportBundle(repos, { settings: withSettings });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(bundle)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dft-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMsg(`Exported ${bundle.sessions.length} session${bundle.sessions.length === 1 ? '' : 's'}.`);
+  }
+  async function doImport(file: File) {
+    try {
+      // Merge against every profile's sessions (a scoped view would miss other profiles' copies), keep each
+      // session's owner (no owner = the first profile, as for data from before profiles); settings go to this profile.
+      const r = await importBundle({ ...all, settings: repos.settings }, JSON.parse(await file.text()), { settings: replaceSettings });
+      setMsg(`Imported: ${r.added} added, ${r.updated} updated, ${r.kept} already up to date${r.profiles ? `; ${r.profiles} new profile${r.profiles === 1 ? '' : 's'}` : ''}${r.settings ? '; settings replaced' : ''}.`);
+      onImported();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Import failed.');
+    }
+  }
+  return (
+    <div className="transfer">
+      <div className="row">
+        <button type="button" onClick={() => void doExport()}>Export</button>
+        <label className="button-like">
+          Import
+          <input type="file" accept="application/json,.json" aria-label="Import" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = ''; }} />
+        </label>
+      </div>
+      {profiles.length > 1 && (
+        <label className="check small"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Export all profiles (otherwise only {active.name})</label>
+      )}
+      <label className="check small"><input type="checkbox" checked={withSettings} onChange={(e) => setWithSettings(e.target.checked)} /> Include my settings in exports</label>
+      <label className="check small"><input type="checkbox" checked={replaceSettings} onChange={(e) => setReplaceSettings(e.target.checked)} /> Also replace my settings when importing</label>
+      {msg && <span className="muted small" role="status">{msg}</span>}
+    </div>
+  );
+}

@@ -1,0 +1,20 @@
+import { ModeGrid } from '../../components/ModeGrid';
+import { navigate } from '../../app/router';
+
+export function Home() {
+  return (
+    <div className="page home">
+      <section className="hero">
+        <h1>Finish more legs.</h1>
+        <p className="muted">Drill checkouts, learn the best route for every score, and see <em>why</em> it beats the alternatives.</p>
+        <div className="row">
+          <button className="primary" onClick={() => navigate('play')}>Start training</button>
+          <button onClick={() => navigate('explore')}>Look up a finish</button>
+        </div>
+      </section>
+
+      <h2>Modes</h2>
+      <ModeGrid />
+    </div>
+  );
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@dft/modes",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Game and training modes as pure reducers over dart events.",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@dft/core": "*" }
+}

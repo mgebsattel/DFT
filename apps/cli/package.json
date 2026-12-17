@@ -1,0 +1,8 @@
+{
+  "name": "@dft/cli",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Command-line checkout trainer (phase 0 validation harness)",
+  "type": "module",
+  "dependencies": { "@dft/core": "*" }
+}

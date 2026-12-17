@@ -1,0 +1,75 @@
+/**
+ * Moving sessions between devices without a server: export everything to a JSON bundle, import it on the
+ * other device. Import merges by session id; when both sides have a session, the one changed last wins.
+ */
+import { DEFAULT_PROFILE_ID, DEFAULT_SETTINGS, type Profile, type Repositories, type SessionRecord, type Settings } from './repositories';
+import { ownerOf } from './profiles';
+
+export const BUNDLE_FORMAT = 'dft-export';
+
+export interface ExportBundle {
+  readonly format: typeof BUNDLE_FORMAT;
+  readonly version: 1;
+  readonly exportedAt: number;
+  readonly sessions: readonly SessionRecord[];
+  /** Strategy, skill and other settings, when exported with them (phase 6). */
+  readonly settings?: Settings;
+  /** The profiles the sessions belong to (phase 7). Imported profiles are added if they are new. */
+  readonly profiles?: readonly Profile[];
+}
+
+export interface ImportResult {
+  readonly added: number;
+  readonly updated: number;
+  readonly kept: number;
+  /** True if settings were imported (only on request). */
+  readonly settings?: boolean;
+  /** Profiles added. */
+  readonly profiles?: number;
+}
+
+/**
+ * Export the sessions `repos` shows (pass a `scopeToProfile` view for one profile) with the profiles they
+ * belong to. `allProfiles` on the unscoped repositories exports every profile.
+ */
+export async function exportBundle(repos: Repositories, opts: { settings?: boolean; allProfiles?: boolean } = {}): Promise<ExportBundle> {
+  const sessions = (await repos.sessions.list()).map(({ seat: _seat, ...s }) => s);
+  const owners = new Set(sessions.map(ownerOf));
+  const profiles = (await repos.profiles.list()).filter((p) => opts.allProfiles || owners.has(p.id));
+  return {
+    format: BUNDLE_FORMAT, version: 1, exportedAt: Date.now(), sessions, profiles,
+    ...(opts.settings ? { settings: await repos.settings.load() } : {}),
+  };
+}
+
+function isSession(x: unknown): x is SessionRecord {
+  const s = x as SessionRecord;
+  return !!s && typeof s.id === 'string' && typeof s.modeId === 'string' && Array.isArray(s.events) && typeof s.updatedAt === 'number';
+}
+
+/** Import sessions (merged), and the bundle's settings too when `settings` is set and the bundle has them. */
+export async function importBundle(repos: Repositories, bundle: ExportBundle, opts: { settings?: boolean } = {}): Promise<ImportResult> {
+  if (!bundle || bundle.format !== BUNDLE_FORMAT || !Array.isArray(bundle.sessions)) throw new Error('This file is not a DFT export.');
+  if (bundle.version !== 1) throw new Error(`Unsupported export version ${String(bundle.version)}.`);
+  let added = 0, updated = 0, kept = 0, newProfiles = 0;
+  if (Array.isArray(bundle.profiles)) {
+    const known = new Set((await repos.profiles.list()).map((p) => p.id));
+    for (const p of bundle.profiles) {
+      if (!p || typeof p.id !== 'string' || p.id === DEFAULT_PROFILE_ID || known.has(p.id)) continue;
+      await repos.profiles.create(String(p.name), p.id);
+      newProfiles++;
+    }
+  }
+  for (const s of bundle.sessions) {
+    if (!isSession(s)) continue;
+    const mine = await repos.sessions.get(s.id);
+    if (!mine) { await repos.sessions.save(s); added++; }
+    else if (s.updatedAt > mine.updatedAt) { await repos.sessions.save(s); updated++; }
+    else kept++;
+  }
+  if (opts.settings && bundle.settings && typeof bundle.settings === 'object') {
+    await repos.settings.save({ ...DEFAULT_SETTINGS, ...bundle.settings });
+    return { added, updated, kept, settings: true, ...(newProfiles ? { profiles: newProfiles } : {}) };
+  }
+  return { added, updated, kept, ...(newProfiles ? { profiles: newProfiles } : {}) };
+}

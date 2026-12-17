@@ -1,0 +1,21 @@
+import { MODE_REGISTRY } from '@dft/modes';
+import { ModeGrid } from '../../components/ModeGrid';
+
+const FINISHING = ['checkout-drill', 'setup-drill'];
+
+/** Every way to play: finishing drills first, then games and practice routines. */
+export function Play() {
+  return (
+    <div className="page play">
+      <h1>Play</h1>
+      <section aria-label="Finishing">
+        <h2>Finishing</h2>
+        <ModeGrid modes={MODE_REGISTRY.filter((m) => FINISHING.includes(m.id))} />
+      </section>
+      <section aria-label="Games and practice">
+        <h2>Games and practice</h2>
+        <ModeGrid modes={MODE_REGISTRY.filter((m) => !FINISHING.includes(m.id))} />
+      </section>
+    </div>
+  );
+}

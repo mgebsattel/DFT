@@ -1,0 +1,554 @@
+# DFT – Darts Finish Trainer: Design & Architecture Proposal
+
+> Status: proposal · 2026-12-16
+
+## 1. Goals
+
+| Now (v1) | Next | Later |
+|---|---|---|
+| Checkout trainer: random finishes in a configurable range, or a finish you choose | Transitions ("setup shots"): what to score so you leave a good finish | Full X01 games (501/301, legs/sets, multiple players) |
+| Recommended route **plus the reasoning** for why it beats the alternatives | Practice weighted toward your weak finishes | Training games: Around the Clock, Bob's 27, Cricket, Shanghai, … |
+| Re-planning dart by dart ("I missed, what now?") | Personal skill profile (your hit rates) feeding the engine | Stats dashboard, sync/multi-device |
+
+Guiding principle: **the darts logic is a pure, UI-free library.** Every feature, from the checkout trainer to X01 and training games, is a thin layer on top of it.
+
+---
+
+## 2. Tech stack (recommendation)
+
+| Concern | Choice | Why |
+|---|---|---|
+| Language | **TypeScript** (strict) | One language for the engine and the UI, and types for the domain model |
+| UI | **React + Vite**, shipped as a **PWA** | Runs on a phone or tablet next to the board, installable, works offline |
+| State | Zustand (UI state only) | Game state lives in the engine's reducers, not in the UI store |
+| Persistence | IndexedDB via Dexie, behind a repository interface | Local-first, so no backend is needed. A sync backend can be added later without touching the features |
+| Validation/config | Zod | Mode configs are schemas, so settings UIs can be generated from them |
+| Tests | Vitest (+ property-based tests with fast-check for the solver) | The engine is pure, so it is cheap to test thoroughly |
+| Repo | npm workspaces: `packages/core`, `apps/cli` (phase 0), later `apps/web` | Enforces "core never imports UI" structurally; no extra package manager needed |
+
+---
+
+## 3. Layered architecture
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ apps/web  (React PWA)                                        │
+│   features/checkout-trainer · x01 · training-games · stats   │
+│   components/ Dartboard(SVG) · DartInputPad · RouteExplainer │
+└───────────────▲──────────────────────────────▲───────────────┘
+                │ uses                         │ uses
+┌───────────────┴──────────────┐   ┌───────────┴──────────────┐
+│ packages/modes               │   │ packages/storage         │
+│  GameMode plugins (reducers) │   │  Repository interfaces   │
+│  checkout-drill, x01, atc,   │   │  IndexedDB impl (Dexie)  │
+│  bobs27, cricket, …          │   │  event log, profiles     │
+└───────────────▲──────────────┘   └───────────▲──────────────┘
+                │                              │
+┌───────────────┴──────────────────────────────┴───────────────┐
+│ packages/core  (pure TS, zero dependencies on UI/IO)         │
+│   board/     segments, neighbours, geometry                  │
+│   rules/     X01 rules (in/out modes), bust logic            │
+│   solver/    route enumeration, re-planning                  │
+│   strategy/  throw model, evaluators, explainer, setup       │
+│   stats/     derived metrics from event logs                 │
+└──────────────────────────────────────────────────────────────┘
+```
+
+Dependency rule: arrows point **down only**. `core` knows nothing about React, IndexedDB or modes.
+
+### Folder structure
+
+```
+dft/
+├─ packages/
+│  ├─ core/src/
+│  │  ├─ board/        segment.ts, board-layout.ts (clockwise order, neighbours)
+│  │  ├─ rules/        x01-rules.ts (InRule, OutRule, isBust, isValidFinish)
+│  │  ├─ solver/       enumerate.ts, replan.ts, bogeys.ts (derived, never hardcoded)
+│  │  ├─ strategy/     throw-model.ts, evaluators/, ranker.ts, explainer.ts, setup.ts
+│  │  └─ stats/
+│  ├─ modes/src/       game-mode.ts (interface), checkout-drill/, x01/, around-the-clock/, …
+│  └─ storage/src/     repositories.ts, dexie/
+└─ apps/web/src/
+   ├─ features/        checkout-trainer/, x01/, training/, stats/, settings/
+   ├─ components/      Dartboard.tsx, DartInputPad.tsx, RouteExplainer.tsx, MissTree.tsx
+   └─ app/             routing, mode registry, PWA shell
+```
+
+To start smaller, use one package with these folders and an ESLint boundary rule. Split it into packages once X01 arrives.
+
+---
+
+## 4. Domain model (core)
+
+```ts
+type Ring = 'S' | 'D' | 'T' | 'SB' | 'DB' | 'MISS';   // SB = 25, DB = 50 (counts as a double)
+interface Segment { ring: Ring; number: number | null; } // number 1–20, null for bulls/miss
+interface Dart    { segment: Segment; score: number; isDouble: boolean; }
+interface Visit   { darts: Dart[]; startScore: number; bust: boolean; }   // ≤ 3 darts
+
+type Target = Segment;                 // what you AIM at (vs. Dart = what you HIT)
+interface Route { targets: Target[]; } // e.g. [T20, T20, DB] for 170
+
+interface X01Rules {
+  startScore: number;                         // 501, 301, …
+  inRule:  'straight' | 'double' | 'master';
+  outRule: 'double'   | 'master' | 'straight';
+}
+```
+
+The distinction between **Target (aim)** and **Dart (hit)** is central. The reasoning engine is about what happens when they differ.
+
+---
+
+## 5. The solver: enumerate and re-plan
+
+```ts
+enumerateRoutes(remaining: number, dartsLeft: 1|2|3, rules: X01Rules): Route[]
+replan(remaining: number, dartsLeft: number, rules): RankedRoute[]   // same thing, called after every dart
+```
+
+- It is a brute-force enumeration over ~62 targets per dart (at most 62³ combinations), which is trivially fast. Results are cached per `(remaining, dartsLeft, outRule)`.
+- **Re-planning is a first-class operation, not a special case.** The signature takes `dartsLeft` from day one. Example: on 81 the plan is T19 → D12. If the first dart lands in S19, 62 is left with 2 darts, and the trainer immediately shows the new best route, T10 → D16.
+- Derived facts such as the maximum checkout and the bogey numbers are **computed by the solver**, not hardcoded. They double as test oracles: for double-out, the max must be 170 (T20 T20 Bull), and the solver must find no 3-dart finish for 169, 168, 166, 165, 163, 162 and 159.
+
+---
+
+## 6. Reasoning engine: why route A beats route B
+
+This is the core differentiator, so the explanation must **come out of the ranking itself** and not be hand-written text that can drift from the logic.
+
+### 6.1 Pipeline
+
+```
+enumerateRoutes → evaluators (each → score + evidence) → ranker (weighted sum) → explainer (diff top vs. alternatives → sentences)
+```
+
+```ts
+interface Evaluator {
+  id: string;                        // 'fewest-darts', 'double-quality', 'miss-tolerance', …
+  label: string;
+  evaluate(route: Route, ctx: EvalContext): { score: number; evidence: Evidence };
+}
+
+interface RankedRoute {
+  route: Route;
+  total: number;
+  breakdown: { evaluatorId: string; score: number; weight: number; evidence: Evidence }[];
+  pCheckout?: number;                // filled by the probabilistic evaluator (6.3)
+}
+
+interface Explanation {
+  recommended: RankedRoute;
+  alternatives: RankedRoute[];
+  reasons: Reason[];                 // structured, so the UI can render, highlight or translate them
+}
+```
+
+### 6.2 Heuristic evaluators (v1)
+
+| Evaluator | What it measures | Example reason it produces |
+|---|---|---|
+| **Fewest darts** | Darts needed to finish | "100 is a 2-dart finish (T20 D20). The 3-dart routes waste a dart." |
+| **Double quality** | How many times the finishing double can be halved after a miss into the single | "D16 → miss S16 → 16 left (D8) → 8 (D4) … A D16 finish survives 4 misses. D18 only survives one (18 → D9 → odd)." |
+| **Miss tolerance** | Simulates realistic misses per dart (treble→single, treble→neighbour, double→single, double→outside) and checks whether a finish is still on with the darts left | "On 81, if T19 lands in S19, 62 remains, which is still a 2-dart finish (T10 D16)." |
+| **Bull avoidance** | Penalises aiming at the bull for setup darts (lower hit rate for most players) | "Route via the bull is legal, but S/T on 20 is more forgiving." |
+| **Board area** | Rewards staying in one region (less re-aiming) | "T20 → D20 keeps you at the top of the board." |
+| **Personal preference** | Favourite doubles and avoided segments from the user profile | "You prefer D16, so 56 → T8 D16 ranks above T16 D4." |
+
+Weights live in a **strategy profile** (`'standard' | 'conservative' | 'custom'`), so the same engine can reproduce the common checkout charts or adapt to you.
+
+The explainer compares the breakdown of #1 with each alternative and emits the 1–3 criteria with the largest weighted difference as reasons. The UI also shows the full breakdown table and a **miss tree** (aim → possible outcomes → leave → new best route).
+
+### 6.3 Probabilistic evaluator (v2, same interface)
+
+The `Evaluator` interface lets us later plug in an **expected-value scorer**:
+
+- A **`ThrowModel`** gives `P(hit segment | aim target)`. v1 is a simple discrete model (hit / same-number single / neighbours / outside). v2 is a 2D Gaussian scatter around the aim point integrated over the real board geometry, calibrated from **your own logged darts**.
+- A DP over `(remaining ≤ 170, dartsLeft ≤ 3)` computes the exact `P(checkout this visit)` and the optimal aim at each step. The state space is tiny.
+- The reasoning then becomes quantitative: "T19 D12 finishes 81 in 23 % of visits at your level, T15 D18 in 19 %."
+
+Both evaluators can run side by side, which also lets the app show where "the chart" and "the maths for *your* skill" disagree.
+
+---
+
+## 7. Transitions to finishes ("setup")
+
+This uses the same engine with a different objective, so it needs no new architecture:
+
+```ts
+adviseSetup(remaining: number, rules, profile): SetupAdvice
+// "From 237, aim to score 137 so 100 is left. Scoring 140 instead leaves 97, which is a worse leave because…"
+```
+
+- **Leave value table:** `V(leave)` = quality of a remaining score (heuristic: darts needed + double quality. Probabilistic: P(finish next visit) or expected darts to finish).
+- The setup advisor picks the visit target that maximises the expected `V(leave)`, which reuses the `ThrowModel` and the explainer.
+- Extending the DP across visits (value iteration over 2–501) produces a complete X01 strategy. That is also the basis for a later **bot opponent**.
+
+---
+
+## 8. Game modes as plugins (path to X01 and training games)
+
+Everything you play is a `GameMode`, a pure reducer over dart events:
+
+```ts
+interface GameMode<Config, State> {
+  id: string;                               // 'checkout-drill', 'x01', 'around-the-clock', 'bobs-27', …
+  name: string;
+  configSchema: ZodSchema<Config>;          // drives the generic settings screen
+  init(config: Config, players: Player[]): State;
+  apply(state: State, event: DartEvent): State;   // pure, deterministic
+  prompt(state: State): Prompt;             // what the UI should show ("81 – 3 darts", "Hit D7")
+  isFinished(state: State): boolean;
+  summary(state: State): ModeSummary;       // feeds stats
+}
+
+type DartEvent =
+  | { type: 'dart'; dart: Dart; at: number }
+  | { type: 'undo' } | { type: 'endVisit' } | { type: 'answer'; route: Route };   // 'answer' for quiz mode
+```
+
+- **Event sourcing:** a session is stored as `config + DartEvent[]`. State is derived by replaying the events. Undo, replay, history and statistics then work for every mode, including ones added later.
+- **Shared input:** every mode uses the same `DartInputPad` / `Dartboard` component and emits `DartEvent`s, so new modes need no new input UI.
+- **Mode registry:** the app lists the registered modes. Adding Bob's 27 means one new folder in `modes/` plus an optional custom view.
+
+---
+
+## 9. Checkout trainer: UX design
+
+### Setup screen
+- **Source:** `Random in range` (dual slider, e.g. 2–170, with presets: *2–40 doubles*, *41–100*, *101–170*, *2-dart finishes only*) **or** `Specific finish` (number input / grid of 2–170).
+- Toggles: exclude bogeys, darts available (1/2/3), out rule (double/master), strategy profile.
+- Later: `Weakest first` (spaced repetition based on your success rate per score).
+
+### Two training styles
+1. **Quiz (knowledge):** the app shows a score, you enter the route you would take, and it checks your route against the ranking and shows the explanation. You can train away from the board.
+2. **At the board (execution):** the app shows a score, you enter each dart as you throw it, and it **re-plans after every dart**. After the visit you see what you threw against the recommended route, plus the reasoning.
+
+### Trainer screen (mobile-first)
+```
+┌─────────────────────────────┐
+│          81                 │  ← big remaining score
+│   ● ● ○   darts left: 2     │
+│   Plan: T19 → D12           │  ← collapsible ("hide hints" for testing yourself)
+├─────────────────────────────┤
+│ [S] [D] [T]  [25] [Bull]    │
+│ 1  2  3  4  5  6  7  8  9 10│  ← fast input pad (or tap the SVG dartboard)
+│11 12 13 14 15 16 17 18 19 20│
+│ [Miss]  [Undo]  [Why? ▸]    │
+└─────────────────────────────┘
+```
+
+### Route explainer panel ("Why?")
+- Recommended route with 1–3 headline reasons.
+- An alternatives table: route · darts · double quality · miss tolerance · (P checkout) · total.
+- A miss tree for the recommended route: "if dart 1 lands in S19 → 62 left → T10 D16".
+
+---
+
+## 10. Persistence & stats
+
+Repositories (interfaces in `storage`, Dexie implementation):
+
+- `SessionRepository`: mode id, config, event log, timestamps.
+- `ProfileRepository`: strategy weights, favourite doubles, out-rule default, calibrated throw model.
+- Stats are **derived** in `core/stats` from event logs: checkout % per score and range, darts per finish, route adherence (did you follow the recommendation?), double hit rate per double, and later first-9 average, 3-dart average and so on for X01.
+
+---
+
+## 11. Testing strategy
+
+- **Solver:** property tests (every enumerated route actually sums to the score and ends on a valid out; no route is missed compared to a naive reference implementation). Derived oracles: max 170, the bogey list, and 2-dart max 110 (T20 + Bull).
+- **Evaluators/explainer:** golden tests for a curated set of well-known finishes (e.g. 32 → D16, 40 → D20, 100 → T20 D20, 170 → T20 T20 Bull) under the `standard` profile.
+- **Modes:** replay tests (event log in, expected state out).
+
+---
+
+## 12. Roadmap
+
+| Phase | Scope |
+|---|---|
+| **0 – Core spike** ✅ | Board model, X01 rules, solver + re-plan, heuristic evaluators, explainer, tests. Validated through a small CLI (`apps/cli`). |
+| **1 – Checkout trainer MVP** ✅ | PWA shell, setup screen, quiz + at-the-board modes, explainer panel, local history |
+| **2 – Personalisation** ✅ | Stats per score, weakest-first selection, strategy profile editor, favourite doubles |
+| **3 – Transitions** ✅ | Leave value table, setup advisor, "setup drill" mode (e.g. 171–300 → leave a finish) |
+| **4 – Probabilistic engine** ✅ | Throw model calibrated from your darts, P(checkout), Gaussian board model |
+| **5 – X01 & training games** ✅ (live sync open) | X01 mode (legs/sets, players), Around the Clock, Bob's 27, Cricket, stats dashboard, optional sync |
+| **6 – Whole legs & real scatter** ✅ | Leg engine (expected visits from any score), multi-visit set-up advice, computer opponent, dartboard input with landing positions, elliptical scatter with aim bias fitted from your darts (auto-refreshing), settings in exports |
+| **7 – Profiles & insights** ✅ | Several players per device (own sessions, settings, stats), X01 games between profiles count for each, insights: hit rates against your scatter, what choices cost, scoring vs finishing, finishing by range, misses, warm-up, pressure, weekly trend, practice suggestions |
+| **8 – Where your darts land** ✅ | Board input in every game (aim stored per dart), Bob's 27 dart by dart, X01 visit totals, throw analysis (distance to aim, drift, grouping, across/along the ring, by dart, by target), dots and heat map after every game and in Insights |
+
+## 13. Key design decisions (summary)
+
+1. **A pure core library.** The darts logic is testable, reusable and independent of the UI.
+2. **Aim ≠ hit.** Modelling misses explicitly is what makes reasoning, re-planning and the probabilistic engine possible.
+3. **Reasoning is generated from evaluator breakdowns**, so it never contradicts the ranking.
+4. **Evaluators and throw models are pluggable.** Heuristics now, probability later, user preferences any time.
+5. **Game modes are reducers over a shared dart-event log**, which gives undo, history and stats for free in every future mode.
+6. **Facts are derived, not hardcoded** (bogeys, max finishes, checkout charts), and they double as test oracles.
+
+## 14. Phase 0 status & known limitations (2026-12-16)
+
+Implemented in `packages/core` (pure TS) and `apps/cli`; 39 tests pass (solver checked against a brute-force search,
+derived max checkouts and bogeys, ranking invariants, re-planning, explanations).
+
+Route quality is measured against a reference checkout chart (`npm run progress`); the ratchet in
+`packages/core/test/quality/baseline.json` stops regressions.
+
+| Date | Change | Chart agreement |
+|---|---|---|
+| 2026-12-16 | First heuristic weights | 79.0% |
+| 2026-12-16 | Miss tolerance weighted by how often a target is missed (a single is rarely missed, a treble usually is); useful double halvings capped at 3; weights tuned by a sweep over 1 600 weight sets against chart + invariants (board flow ended at weight 0) | 93.8% |
+
+Remaining disagreements are mostly 3-dart routes from 119 to 140 (e.g. 140 → T20 T16 D16 where charts say T20 T20 D10)
+and three 2-dart routes (65, 68 → D16 finishes). Tune only against the tests and the chart metric, never by eye.
+
+The principled fix is the probabilistic evaluator from §6.3 (phase 4): a small DP over (remaining, darts) that computes
+P(checkout this visit) with re-planning after each dart. It can be brought forward without changing any interface.
+
+## 15. Tracking progress
+
+- `npm test`: every test (regression suite + roadmap specs + route-quality ratchet).
+- `npm run progress`: report per roadmap phase (passing / failing / todo specs in `tests/roadmap/phase-N-*.test.ts`
+  and `apps/web/test/phase-N-*.test.tsx`), the engine's agreement with the reference checkout chart
+  (`packages/core/src/reference/checkout-chart.ts`, ratchet in `packages/core/test/quality/baseline.json`), and the
+  regression suite. Planned features are `it.todo` specs; turn them into real tests when the work starts.
+
+## 16. Phase 1 status (2026-12-16)
+
+- `packages/modes`: `GameMode` interface, `replay` with generic undo, seeded RNG, `checkoutDrill` (quiz + board styles,
+  random/fixed finishes, summaries), mode registry (future modes listed as planned).
+- `packages/storage`: `SessionRepository` / `SettingsRepository` interfaces, in-memory and IndexedDB (Dexie) implementations.
+- `apps/web`: React + Vite PWA. Hash routes: home, `#/train` (setup), `#/session/:id` (drill), `#/explore/:score`, `#/history`.
+- Not done yet: PNG app icons for iOS home-screen install (only an SVG icon), Zustand (not needed so far: game state comes
+  from replaying events, UI state is local).
+
+## 17. Phase 2 status (2026-12-16)
+
+- `packages/modes/src/checkout-drill/stats.ts`: `finishStats` (success per finish across sessions, quiz and board
+  separately), `weakestFinishes` (smoothed success rate, so one attempt doesn't dominate), `weaknessWeights`, and
+  `deviations` (habits in quiz answers: other finishing double, extra darts, other set-up, routes that don't check out).
+  All derived by replaying stored event logs; nothing is stored twice.
+- Weakest-first drills: finish source `weighted`. Weights are frozen into the session config at start, so a replay
+  always draws the same finishes. Played finishes weigh 0.2 + 10·weakness² (0/3 → 6.9, 3/3 → 0.6); unplayed ones 0.1
+  each, so one weak finish still makes up ≥ 20% of a 2–170 drill (spec in `tests/roadmap`). "Train weakest finishes"
+  on the stats screen drills only the weakest 8.
+- Favourite doubles are a strong preference: marking D20 alone drops chart agreement from 94% to 75%, because many
+  routes switch to D20. The strategy screen shows this before you save.
+- Personal strategy: `Settings.strategyWeights` + `favouriteDoubles`, copied into each drill config (`weights`) at start,
+  so old sessions keep the strategy they were played with. Explore uses the saved profile.
+- App: `#/stats` (weakest finishes, habits, heat map 2–170, "Train weakest finishes"), `#/strategy` (favourite
+  doubles, weight sliders, live preview: chart agreement and routes that change), "Weakest first" in the setup.
+- Board rounds record where darts landed, not where they were aimed, so habits come from quiz answers only.
+
+## 18. Phase 3 status (2026-12-16)
+
+- `packages/core/src/strategy/setup.ts`
+  - `leaveValue` / `leaveTable`: how good each score 2–170 is to come back to (best checkout route's ranking total,
+    scaled 0–1 by the profile; 0 for bogeys). Follows the player's strategy.
+  - `adviseSetup(start, darts)`: a small expected-value DP over one visit. Each aim lands on the target or one of its
+    typical misses (miss model + `MISS_RATE`); the visit ends on a leave value, checking out is worth `FINISH_VALUE`
+    (1.25), a bust falls back to the start. Re-planning after every dart is built in. Near-ties (< 0.01) go to the
+    biggest-scoring aim, so 117 is T20 (→ 57), not the bull. Reasons name the decisive darts: aim vs runner-up, what a
+    hit and the usual miss leave, expected leave quality.
+  - `judgeSetup`: a player's planned aims vs the advice. The plan is followed while darts hit; after a miss the player
+    is assumed to re-plan (best aims), so close calls (237 → T20 T20 Bull leaving 67 vs T20 T20 T20 leaving 57) count
+    as spot on. Steps where the runner-up is about as good are marked `closeCall` and explained as such.
+- `packages/modes/src/setup-drill`: Setup trainer (quiz: plan the visit; board: enter darts, re-planned per dart).
+  Start scores from a range (171–501) plus bogey numbers, frozen per session like the checkout drill.
+- App: `#/setup-train`, `#/setup/<id>`, set-up advice in Explore for 171–501 and bogeys, leave-value grid in Explore,
+  setup sessions in History.
+- Limitation: the DP plans one visit. It doesn't yet weigh "two visits from 300" plans or the opponent; that's the
+  phase-4 probabilistic engine (which can reuse `dartOutcomes`).
+
+## 19. Phase 4 status (2026-12-16)
+
+- `packages/core/src/probability/`
+  - `geometry.ts`: regulation board in mm; `segmentAt(x, y)`.
+  - `throw-model.ts`: `gaussianModel(σ)`: circular 2D Gaussian scatter around the aim point, integrated over the
+    board on a 49×49 grid (±3.5σ). Big singles are aimed at the inner or outer single, whichever this σ hits more.
+    `SKILL_LEVELS` set by T20 hit rate: pro σ 7 mm (41%), strong 11 (25%), club 17 (12%), beginner 28 (4%).
+    `fitThrowModel(darts)`: maximum-likelihood σ (golden-section search, 3–90 mm).
+  - `checkout-dp.ts`: `checkoutSolver(model)`: DP over (remaining, darts, visit start) with every aim and every landing
+    spot. Ranks by P(checkout this visit) + 0.25 × P(checkout next visit) when it fails (busts return to the start);
+    shows the pure P. Routes are valued by following them while darts hit and re-planning after a miss.
+  - `explain.ts`: "T19 D12 finishes 81 in 8.1% of visits at this level, T15 D18 in 7.9%."
+- `StrategyOptions.throwModel`: `rankRoutes` re-ranks by probability; routes within 2% of the best (`PROBABILITY_TIE`)
+  keep the heuristic order, so the chart-like strategy and favourite doubles still break near-ties. Explanations carry
+  the probabilities and the standard route when it differs. The setup advisor uses the same model (leave value =
+  P(checkout next visit)).
+- Chart agreement with the model: pro 95.1%, strong 98.1% (heuristic standard: 93.8%). Club 88.9%, beginner 66.7%:
+  that's intended. E.g. a beginner should aim T3 rather than S9 from 41, because a treble aim that misses still lands in
+  the big single.
+- Calibration: `aimedDarts(sessions)` pairs each board-mode dart with the plan shown at the time (darts thrown with no
+  plan on screen are skipped). 30 darts minimum. The app doesn't ask where you actually aimed; players who ignore
+  the plan get a noisier fit.
+- Settings: `engine` ('standard' | 'skill'), `throwSigma`, `skillSource`; drills copy `throwSigma` into their config.
+- Performance: set-up solvers and advice are cached per (start, strategy), so replaying a setup session on every tap
+  is instant (was 0.4 s standard / 2.2 s beginner model for 10 rounds). The leave grid in Explore is computed after
+  first paint (up to ~1 s cold with a model).
+- A calibrated σ is saved as a number: logging more darts doesn't change it until you pick "From my darts" again.
+- `npm run progress`'s route-quality line still measures the Standard engine.
+- Limitations: circular scatter (real players scatter more vertically), no aim bias, one σ for every target.
+
+### Later addition: decision tree (2026-12-17)
+
+`decisionTree(remaining, dartsLeft, route, options, model)` in `packages/core/src/strategy/tree.ts`: dart by dart,
+the likely landings of the aimed dart (throw model outcomes ≥ 2%, at most 8, the rest as "elsewhere"), what each
+leaves, and the plan from there: your route on a hit, the best route of your strategy after a miss, set-up
+advice when nothing can be finished this visit. End states: checkout, bust (back to the visit start), leave
+(no darts left). `pFinish` per node is the chance to check out this visit following that plan, summed over all
+landings (≥ 1e-5), best-route nodes cached by (score, darts). The root also gives `missesOnFinish`: of the
+first darts that miss the plan, the share that still leaves a finish. On the Explore page (`DecisionTree.tsx`,
+under the explainer): choose the recommended route or an alternative, or type your own (checked with
+`judgeRoute`); chances use your scatter from the settings, routes your strategy. Lines open with `<details>`
+for the next dart. Specs: last block of `tests/roadmap/phase-4-probabilistic.test.ts` and of
+`apps/web/test/phase-4-ui.test.tsx`.
+
+## 20. Phase 5 status (2026-12-16)
+
+- New modes in `packages/modes/src` (all pure reducers, undo via `replay`):
+  - `x01/x01.ts`: any start score, straight / double / master in, double / master / straight out, several players,
+    legs per set and sets per match (first to N), leg starter rotates. `x01.hint(state)` gives the checkout route
+    (your strategy and skill model) or set-up aims with the leave.
+  - `training/around-the-clock.ts` (any segment, doubles or trebles; optional bull), `training/bobs-27.ts`
+    (D1–D20 + bull; over at 0 or below), `training/cricket.ts` (15–20 + bull, points on open numbers, solo or more).
+- `x01/stats.ts`: 3-dart average, first-9 average, checkout % (legs won per visit that started on a finish), darts at
+  a double (darts thrown on a one-dart finish) and their hit rate, highest checkout, 180s; first player = you.
+- `packages/storage/src/transfer.ts`: export all sessions to a JSON bundle and import it on another device. Merges by
+  session id; the newer `updatedAt` wins. Live sync through a backend stays a roadmap todo: it needs a server and
+  accounts.
+- App: home cards → `#/play/<mode>` (setup) → `#/game/<id>`; Stats shows an X01 dashboard and training bests above the
+  finish stats; History lists every mode, with Export / Import.
+- Bob's 27 is entered per round (hits 0–3), not dart by dart; that's how the game is scored.
+- X01 hints use the player's whole strategy (favourites, weights, skill model) and are computed after the dart is
+  shown (a cold set-up advice with a model can take up to ~1 s). X01 darts by the first player count toward
+  calibration, aimed at the hint shown.
+- Export / import moves sessions only, not settings (strategy, skill level).
+
+## 21. Phase 6 status (2026-12-16)
+
+- **Leg engine** (`core/probability/leg.ts`): `legSolver(model, outRule)` gives the expected visits to finish from any
+  score 2–1001, with the best aim per dart. Starts are solved in increasing order. A visit's value depends on its own
+  start (busts, three misses), so each start is solved as a fixed point, V = a / (1 − b), iterated until the aims
+  settle (about 2.3 iterations per score). Solving 2–501 takes about 0.4 s (pro) to 1.5 s (beginner) in Node, once
+  per model, cached. An X01 game warms it in slices of 12 scores when it opens (`useWarmLegEngine`); in the
+  browser that left no task over 50 ms after the first. When it is best, the advice includes a deliberate
+  bust, e.g. 3 left on the last dart of a visit from 32: bust back to D16 rather than leave D1.
+  Values at 501: pro 5.6, strong 7.4, club 10.9, beginner 17.5 visits. `adviseLeg` gives aims, leave, expected visits and reasons.
+  With a skill model, X01 set-up hints use it ("~3.1 visits").
+- **Computer opponent** (`modes/x01/bot.ts`): `bots: {playerIndex: σ}` in the X01 config. Aims come from the leg
+  engine; landings are sampled from the throw model with a seeded RNG (config seed + game state). The bot's darts are
+  stored as ordinary events marked `bot: true`, so replay is deterministic, and Undo takes them back with your last dart.
+  `simulateLegs` measures the levels.
+- **Elliptical scatter + bias** (`ThrowSpec {sx, sy, bx, by}`, `ellipticalModel`, `throwModelFor`): every model has
+  a `spec`, and circular σ is the special case. `fitScatter` is closed-form (per-axis mean = bias, standard deviation = scatter) from
+  landing positions; big singles are left out because the exact aim point inside them is unknown.
+- **Dartboard input** (`components/Dartboard.tsx`, `DartInput.tsx`): an SVG board where each area is a button. A tap
+  records the segment and the landing point in board mm (`at` on dart events). Pad/Board is remembered (`settings.dartInput`).
+- **Calibration** (`modes/calibration.ts` `calibrateSkill`): 30+ board-tapped darts → elliptical fit; otherwise the
+  circular σ from segments. With "From my darts" selected, the app refits on start and on page changes, but not
+  during a game (`app/autoCalibrate.ts`).
+- **Settings in exports**: `exportBundle(repos, {settings})` / `importBundle(repos, bundle, {settings})`. History
+  includes settings in exports by default; replacing settings on import is opt-in.
+- Measured: a bot visit takes ≤ 9 ms, an X01 hint ≤ 30 ms warm, and calibration over 5 X01 sessions 135 ms cold, 1 ms cached.
+- Still open: live sync (phase 5). Bots are circular-σ only; the leg engine assumes the same model for every dart.
+  Calibration refits on every page change (cheap once cached); it could be limited to when sessions change.
+
+## 22. Phase 7 status (2026-12-16)
+
+- **Profiles** (`storage/profiles.ts`): `Repositories.profiles` (list, create, rename, remove, active,
+  setActive, settingsFor). `scopeToProfile(repos, id)` gives the features the same `Repositories` interface,
+  showing only that profile's data, so no feature had to change.
+  - A session belongs to its `profileId`. Sessions without one belong to the first profile (`'default'`, can't be
+    removed), so existing data needed no migration (Dexie v2 only adds a `profiles` table).
+  - Settings: the first profile keeps the old `settings` row; others use `settings:<id>`. The active profile is in
+    `active-profile`.
+  - Removing a profile deletes its own sessions and settings. A game it owns with other profiles in it goes to
+    the next linked profile; in games it only joined, its seat becomes a guest.
+  - ✕ in a joined profile's History only takes that profile out of the game (`scoped.remove`).
+  - Import always merges against all sessions (unscoped). A session without an owner goes to the first profile,
+    as for pre-profile data. Settings import into and export from the active profile.
+- **Games between profiles**: an X01 config can have `profiles: (id | null)[]` per seat. The scoped view lists
+  the game for every linked profile and adds a view-only `seat` (stripped on save). X01 stats, calibration,
+  insights, the game-over line and History averages (`summary.averages`) use that seat. Hints still follow the
+  game owner's strategy settings for every player.
+- **App**: `ProfilesProvider` remounts the pages under the active profile's scoped repositories. The top bar
+  has a profile select with "Manage profiles…" → `#/profiles`. X01 setup has "Other profiles playing" checkboxes.
+  History exports this profile or all profiles; import adds unknown profiles.
+- **Insights** (`modes/insights/insights.ts`, page `#/insights`, linked from Stats), all judged against your own
+  scatter, i.e. what a player with your accuracy would do:
+  - Targets: doubles, trebles and Bull. Hit rate against `model.p(aim, aim)` with a z-score; 15+ darts and |z| ≥ 1.5
+    give "better" / "worse". Better doubles become suggested favourites.
+  - Choices: quiz routes and set-ups priced in expected visits with the leg engine
+    (`followValue(chosen) − visits(score)`); the costliest choices are listed.
+  - Legs: darts per won leg, split at 170 (scoring / finishing), compared with 40 simulated legs of a bot with
+    your scatter that always picks the best aim (cached).
+  - Finishing by range (X01 and board drills), darts at a double per checkout, bogey leaves.
+  - Misses from board taps (scatter shape, bias, per target), hit rate by dart of the visit, warm-up (first 9
+    darts of a session against the rest).
+  - Pressure: your visits when an opponent is on a finish or in a deciding leg, against the rest.
+  - Weekly trend (last 12 weeks) and practice suggestions linking to the right drill or game.
+- Speed: insights run in a Web Worker (`apps/web/src/workers/insights.worker.ts`), with a main-thread fallback in
+  tests. Cold, at beginner level (10 X01 legs played with skill hints, 40 quiz answers), they took 4.8 s before
+  the leg engine kept per-start visit tables (`visitTable`, last 64 starts). Ranking an aim from a new visit start
+  used to re-solve visits it had just solved. Now it is 1.6 s and 6 ms warm. Leg values are unchanged.
+
+## 23. Phase 8 status (2026-12-17)
+
+Specs: `tests/roadmap/phase-8-throws.test.ts` (8), `apps/web/test/phase-8-ui.test.tsx` (5). Plan and open
+questions: `docs/PHASE-8-PLAN.md`.
+
+- **One walk over every game's darts:** `thrownDarts(session)` in `calibration.ts` gives your darts in order
+  for checkout drill, set-up drill, X01 (your seat), Around the Clock, Bob's 27 and Cricket, with the position
+  (`at`) and the aim. `aimedDartsOf` (calibration, insights) and `landingsOf` (throw analysis) both use it.
+- **Aim stored per dart:** dart events carry `aim?`: the plan or hint shown, the Around the Clock target
+  (`atcAim`), the Bob's 27 double (`bobsAim`). A stored aim wins over replaying the plan, so the analysis no
+  longer depends on strategy settings. Older sessions still get the aim by replay. Cricket darts have no aim
+  (you pick your number): they show on the board but are left out of distance, drift and calibration.
+- **Bob's 27 dart by dart:** a `dart` event next to the old `round` (hit count) event; three darts make a
+  round, counting hits on the round's double (the bull round: the 50 only). A hit count can't be mixed into a
+  round started dart by dart. Old sessions replay unchanged.
+- **X01 visit totals:** event `{type:'visit', total, darts?, bust?}`. Refused unless nothing was thrown yet in
+  the visit and the player is in (straight in, or already opened). The total must be a three-dart score
+  (`isVisitScore` in core: not 163, 166, 169, 172, 173, 175, 176, 178, 179 or above 180). Equal to the score
+  = checkout, with a dart count that can finish it (the keypad asks when 1–3 are possible). Over the score or
+  leaving 1 (double/master out), or `bust: true` = bust. A total visit has `darts: []`, `before: []` and
+  `totalDarts`; use `dartsIn(v)` everywhere darts are counted. Stats: averages count its darts, first 9
+  counts its points in proportion, darts-at-double and the doubles hit rate skip it (only checkouts made
+  dart by dart count there), the checkout rate per finish visit includes it, the leg shape puts its darts on
+  the side of 170 the visit started on.
+- **UI:** "Single darts | Visit total" in X01 (setting `x01Entry`, X01 only; `dartInput` stays pad/board for all
+  modes); `TotalPad` with Enter score, Bust, Undo. Undo after a total against the computer takes back its
+  darts and your total (one undo event per event, as before).
+- **Analysis (`packages/modes/src/analysis/throws.ts`):** offsets from the aim point in board mm, split into
+  across the ring (towards/away from the bull) and along the ring (clockwise +). Big singles have no exact aim
+  point and count only on the board. `analyseThrows` gives the mean and median distance, share within 20 mm,
+  bias (accuracy), `drift` in words when a component is ≥ 2 mm and ≥ 2 standard errors, grouping (RMS radius
+  around your own average: precision), spread per axis, across/along mean and spread, per target, per dart of
+  the visit, and tips (drift, misses mostly across or along the ring, third dart worse than the first).
+  `heatGrid` is a Gaussian kernel density (5 mm cells, 6 mm bandwidth) summing to 1.
+- **On screen:** `ThrowReport` (dots or heat map on a read-only `Dartboard`, target filter; for one target the
+  aim cross, average offset and grouping circle; numbers; per-target table) after every game and board drill
+  (`SessionThrows`), and in Insights across sessions (`landings` from the insights worker).
+- **Zoom-to-tap:** with `zoom` on, the board's first tap zooms the SVG viewBox to a 90 mm window around that
+  spot (about 4.5×: a treble or double ring is ~30 px on a phone instead of ~7), the second tap records the
+  point and zooms out; Cancel goes back. Strokes don't scale (`vector-effect`), numbers and marks shrink with the
+  zoom. Keyboard entry (Enter/Space) never zooms. Setting `boardZoom` 'auto' | 'on' | 'off': auto = on for a
+  coarse pointer (touch), off with a mouse and in tests. "Zoom to tap" checkbox under the Pad/Board choice.
+- **Your own aim in X01:** an "Aimed at" row above the input shows the suggestion for the next dart (computed
+  with hints off too; then only the row shows it, not the hint panel). "Change aim" makes the next pad or board
+  input name the aim (no zoom) instead of a landing; the last own aim stays one tap away, "Use …" goes back to
+  the suggestion, and each dart starts from the suggestion again. So a visit can be entered after it was thrown,
+  aim and landing per dart. Dart events store `aim` and `ownAim: true` when it differs from the suggestion; the
+  landing analysis uses that aim.
+- **Choices priced (`packages/modes/src/analysis/choices.ts`):** `x01Choices(session, model)` replays your darts
+  with a stored aim and prices each with the leg engine: `followValue([aim], remaining, dartsLeft, visitStart)`
+  minus the best aim's value (`ranked(...)[0]`), in expected visits (< 0.005 counts as 0). Phases: scoring
+  (> 170), setting up, checkout. `summariseChoices` gives darts, own aims, darts that differed, visits lost (total,
+  per leg, by phase) and the costliest choices. Shown after each X01 game ("Your choices", model from your
+  settings) and in Insights ("Your aims in X01", plus a practice suggestion above 0.05 visits per leg over 3+
+  legs). The best aim is the leg engine's for your scatter, which can differ from the chart-like hint of the
+  standard engine.
+- **Not built:** aims for visits entered as a total.
+

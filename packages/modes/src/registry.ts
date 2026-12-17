@@ -1,0 +1,11 @@
+import type { ModeInfo } from './game-mode';
+
+/** Every mode the app knows about. The UI lists these; planned ones show as "coming soon". */
+export const MODE_REGISTRY: readonly ModeInfo[] = Object.freeze([
+  { id: 'checkout-drill', name: 'Checkout trainer', description: 'Random or chosen finishes, with the best route and why.', status: 'available', phase: 1 },
+  { id: 'setup-drill', name: 'Setup trainer', description: 'Leave yourself a good finish from above 170 or a bogey number.', status: 'available', phase: 3 },
+  { id: 'x01', name: 'X01', description: '501 / 301 legs and sets, solo or against others.', status: 'available', phase: 5 },
+  { id: 'around-the-clock', name: 'Around the Clock', description: 'Hit 1 to 20 and the bull in order.', status: 'available', phase: 5 },
+  { id: 'bobs-27', name: "Bob's 27", description: 'Doubles practice: start on 27, gain or lose by double.', status: 'available', phase: 5 },
+  { id: 'cricket', name: 'Cricket', description: 'Close 15–20 and the bull.', status: 'available', phase: 5 },
+] satisfies ModeInfo[]);

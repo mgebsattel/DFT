@@ -1,0 +1,8 @@
+{
+  "name": "@dft/core",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Pure darts logic: board, X01 rules, checkout solver, route reasoning. No UI, no I/O.",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

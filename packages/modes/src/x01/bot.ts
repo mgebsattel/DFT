@@ -1,0 +1,71 @@
+/**
+ * Computer opponent: aims with the leg engine (fewest expected visits) and lands where its throw model says,
+ * drawn with a seeded RNG. Its darts are stored as ordinary events, so replays and undo stay deterministic.
+ */
+import { BULL, D, LEG_MAX_SCORE, T, gaussianModel, label, legSolver, type Segment, type ThrowModel } from '@dft/core';
+import { nextRandom } from '../rng';
+import { dartsIn, x01, type X01Config, type X01State } from './x01';
+
+export function isBotTurn(s: X01State): boolean {
+  return s.winner === null && s.config.bots?.[s.current] !== undefined;
+}
+
+function sample(model: ThrowModel, aim: Segment, u: number): Segment {
+  const out = model.outcomes(aim);
+  for (const o of out) {
+    if ((u -= o.p) <= 0) return o.segment;
+  }
+  return out[out.length - 1]!.segment;
+}
+
+/** Where a computer player aims: the leg engine's best aim (getting in first under double / master in). */
+function botAim(s: X01State, model: ThrowModel): Segment {
+  const p = s.players[s.current]!;
+  if (!p.opened) return s.config.inRule === 'master' ? T(20) : D(20);
+  const solver = legSolver(model, s.config.outRule);
+  const dartsLeft = 3 - s.visit.darts.length;
+  if (s.visit.start > LEG_MAX_SCORE) return T(20);
+  return solver.ranked(p.remaining, dartsLeft, s.visit.start)[0]?.aim ?? BULL;
+}
+
+/** The darts the computer player throws for the rest of its current visit (deterministic per game state). */
+export function botDarts(s: X01State): string[] {
+  if (!isBotTurn(s)) return [];
+  const sigma = s.config.bots![s.current]!;
+  const model = gaussianModel(sigma);
+  let rng = ((s.config.seed ?? 1) * 7919 + s.visits.length * 104729 + s.leg * 1299709 + s.visit.darts.length) >>> 0;
+  const out: string[] = [];
+  let state = s;
+  const who = s.current;
+  const visitCount = s.visits.length;
+  while (state.current === who && state.visits.length === visitCount && state.winner === null && out.length < 3) {
+    const r = nextRandom(rng);
+    rng = r.state;
+    const hit = label(sample(model, botAim(state, model), r.value));
+    out.push(hit);
+    state = x01.apply(state, { type: 'dart', hit, bot: true });
+  }
+  return out;
+}
+
+/** Play `legs` solo legs with a computer player of scatter `sigma`; returns the finished game states. */
+export function simulateLegStates(sigma: number, startScore: number, legs: number, seed = 1, outRule: X01Config['outRule'] = 'double'): X01State[] {
+  const out: X01State[] = [];
+  for (let i = 0; i < legs; i++) {
+    const cfg: X01Config = { startScore, inRule: 'straight', outRule, players: ['Bot'], legsToWinSet: 1, setsToWin: 1, hints: false, bots: { 0: sigma }, seed: seed + i * 31 };
+    let s = x01.init(cfg);
+    let guard = 0;
+    while (s.winner === null && guard++ < 400) {
+      for (const hit of botDarts(s)) s = x01.apply(s, { type: 'dart', hit, bot: true });
+    }
+    out.push(s);
+  }
+  return out;
+}
+
+/** Play `legs` solo legs with a computer player of scatter `sigma`, for measuring levels. */
+export function simulateLegs(sigma: number, startScore: number, legs: number, seed = 1): { averageDarts: number } {
+  const states = simulateLegStates(sigma, startScore, legs, seed);
+  const total = states.reduce((n, s) => n + s.visits.reduce((m, v) => m + dartsIn(v), 0), 0);
+  return { averageDarts: total / legs };
+}

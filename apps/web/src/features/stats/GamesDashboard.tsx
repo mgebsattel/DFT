@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react';
+import { aroundTheClock, bobs27, replay, x01Stats, type AroundTheClockConfig, type Bobs27Config, type X01Config, type X01Stats } from '@dft/modes';
+import { useRepos } from '../../app/repos';
+
+interface Data {
+  x01: X01Stats | null;
+  atcBest: number | null;
+  bobsBest: number | null;
+}
+
+const fmt = (v: number | null, digits = 1) => (v === null ? '–' : v.toFixed(digits));
+const pct = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)}%`);
+
+/** X01 numbers and training-game bests (only for games that have been played). */
+export function GamesDashboard() {
+  const { sessions } = useRepos();
+  const [data, setData] = useState<Data | null>(null);
+  useEffect(() => {
+    void sessions.list().then((rows) => {
+      const x = rows.filter((r) => r.modeId === 'x01');
+      const atc = rows.filter((r) => r.modeId === 'around-the-clock' && r.finished)
+        .map((r) => replay(aroundTheClock, r.config as AroundTheClockConfig, r.events as never).darts);
+      const bobs = rows.filter((r) => r.modeId === 'bobs-27' && r.finished)
+        .map((r) => replay(bobs27, r.config as Bobs27Config, r.events as never).score);
+      setData({
+        x01: x.length ? x01Stats(x.map((r) => ({ config: r.config as X01Config, events: r.events }))) : null,
+        atcBest: atc.length ? Math.min(...atc) : null,
+        bobsBest: bobs.length ? Math.max(...bobs) : null,
+      });
+    });
+  }, [sessions]);
+  if (!data || (!data.x01 && data.atcBest === null && data.bobsBest === null)) return null;
+  const x = data.x01;
+  return (
+    <>
+      {x && x.darts > 0 && (
+        <section aria-label="X01" className="dashboard">
+          <h2>X01</h2>
+          <div className="stats">
+            <div><strong>{fmt(x.threeDartAverage)}</strong><span>3-dart average</span></div>
+            <div><strong>{fmt(x.first9Average)}</strong><span>first 9 average</span></div>
+            <div><strong>{pct(x.checkoutRate)}</strong><span>checkout %</span></div>
+            <div><strong>{pct(x.doublesHitRate)}</strong><span>darts at a double that hit ({x.dartsAtDouble})</span></div>
+            <div><strong>{x.highestCheckout ?? '–'}</strong><span>highest checkout</span></div>
+            <div><strong>{x.legsWon}/{x.legsPlayed}</strong><span>legs won</span></div>
+          </div>
+        </section>
+      )}
+      {(data.atcBest !== null || data.bobsBest !== null) && (
+        <section aria-label="Training games" className="dashboard">
+          <h2>Training games</h2>
+          <div className="stats">
+            {data.atcBest !== null && <div><strong>{data.atcBest}</strong><span>Around the Clock: fewest darts</span></div>}
+            {data.bobsBest !== null && <div><strong>{data.bobsBest}</strong><span>Bob's 27: best score</span></div>}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

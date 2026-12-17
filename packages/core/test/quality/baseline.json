@@ -1,0 +1,4 @@
+{
+  "_comment": "Minimum chart agreement for the standard profile. The quality test fails below this (no regressions) and tells you when to raise it.",
+  "chartAgreement": 0.938
+}

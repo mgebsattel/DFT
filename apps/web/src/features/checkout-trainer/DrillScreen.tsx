@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useState } from 'react';
+import { bestRoute, canFinish, explain, judgeRoute, label, parseSegments } from '@dft/core';
+import {
+  checkoutDrill, visitsPerFinish, replay, strategyOptions, type CheckoutDrillConfig, type CheckoutDrillState, type DrillEvent, type RoundRecord,
+} from '@dft/modes';
+import type { SessionRecord } from '@dft/storage';
+import { DartPad } from '../../components/DartPad';
+import { DartInput } from '../../components/DartInput';
+import { RouteChips } from '../../components/RouteChips';
+import { RouteExplainer } from '../../components/RouteExplainer';
+import { SessionThrows } from '../../components/ThrowReport';
+import { useRepos } from '../../app/repos';
+import { navigate } from '../../app/router';
+import { describeConfig } from './describe';
+
+type DrillSession = SessionRecord<CheckoutDrillConfig, DrillEvent>;
+
+export function DrillScreen({ id }: { id: string }) {
+  const { sessions, settings } = useRepos();
+  const [session, setSession] = useState<DrillSession | null | undefined>(undefined);
+  const [showPlan, setShowPlan] = useState(true);
+  /** Index of the finished round whose feedback is on screen. */
+  const [feedbackFor, setFeedbackFor] = useState<number | null>(null);
+  const [draft, setDraft] = useState<string[]>([]);
+  const [why, setWhy] = useState(false);
+
+  useEffect(() => {
+    void sessions.get(id).then((s) => setSession((s as DrillSession | undefined) ?? null));
+    void settings.load().then((s) => setShowPlan(s.showPlan));
+  }, [id, sessions, settings]);
+
+  const state = useMemo(() => (session ? replay(checkoutDrill, session.config, session.events) : null), [session]);
+
+  if (session === undefined) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (session === null || !state) {
+    return (
+      <div className="page">
+        <p>This session doesn't exist anymore.</p>
+        <button onClick={() => navigate('train')}>New session</button>
+      </div>
+    );
+  }
+
+  function dispatch(event: DrillEvent) {
+    const s = session!;
+    const events = [...s.events, event];
+    const next = replay(checkoutDrill, s.config, events);
+    const updated: DrillSession = { ...s, events, updatedAt: Date.now(), finished: checkoutDrill.isFinished(next), summary: checkoutDrill.summary(next) };
+    setSession(updated);
+    void sessions.save(updated);
+    setWhy(false);
+    if (next.history.length > state!.history.length) setFeedbackFor(next.history.length - 1);
+    else setFeedbackFor(null);
+  }
+
+  const cfg = session.config;
+  const round = feedbackFor !== null ? state.history[feedbackFor] : undefined;
+  const summary = checkoutDrill.summary(state);
+  const progress = `${Math.min(state.history.length + (state.current ? 1 : 0), cfg.rounds ?? Infinity)}${cfg.rounds ? ` / ${cfg.rounds}` : ''}`;
+
+  return (
+    <div className="page drill">
+      <div className="drill-bar">
+        <span className="muted small">{describeConfig(cfg)}</span>
+        <span className="score-pill">Round {progress} · ✓ {summary.successes}</span>
+      </div>
+
+      {round ? (
+        <Feedback round={round} config={cfg} onNext={() => setFeedbackFor(null)} onUndo={() => dispatch({ type: 'undo' })} />
+      ) : state.current ? (
+        cfg.style === 'quiz' ? (
+          <QuizRound cfg={cfg} state={state} draft={draft} setDraft={setDraft} dispatch={dispatch} why={why} setWhy={setWhy} />
+        ) : (
+          <BoardRound cfg={cfg} state={state} showPlan={showPlan} setShowPlan={setShowPlan} dispatch={dispatch} why={why} setWhy={setWhy} />
+        )
+      ) : (
+        <><Summary state={state} />{session && state.config.style === 'board' && <SessionThrows session={session} />}</>
+      )}
+    </div>
+  );
+}
+
+function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; draft: string[]; setDraft(d: string[]): void; dispatch(e: DrillEvent): void; why: boolean; setWhy(v: boolean): void }) {
+    const cur = p.state.current!;
+    const full = p.draft.length >= p.cfg.dartsPerVisit;
+    const submit = () => {
+      p.dispatch({ type: 'answer', route: p.draft });
+      p.setDraft([]);
+    };
+    return (
+      <>
+        <div className="target">
+          <div className="target-score" aria-label="Finish">{cur.score}</div>
+          <div className="muted">{p.cfg.dartsPerVisit} dart{p.cfg.dartsPerVisit === 1 ? '' : 's'} in hand · which route do you take?</div>
+        </div>
+        <div className="draft">
+          <RouteChips route={p.draft} size="lg" placeholder="Tap your darts below" />
+        </div>
+        <div className="row actions">
+          <button className="primary" disabled={p.draft.length === 0} onClick={submit}>Check</button>
+          <button disabled={p.draft.length === 0} onClick={() => p.setDraft(p.draft.slice(0, -1))}>Remove last</button>
+          <button className="ghost" onClick={() => { p.setDraft([]); p.dispatch({ type: 'skip' }); }}>Show me</button>
+        </div>
+        <DartPad disabled={full} onDart={(l) => p.setDraft([...p.draft, l])} />
+      </>
+    );
+  }
+
+function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; showPlan: boolean; setShowPlan(v: boolean): void; dispatch(e: DrillEvent): void; why: boolean; setWhy(v: boolean): void }) {
+    const cur = p.state.current!;
+    const plan = checkoutDrill.plan(p.state);
+    const explanation = p.why ? checkoutDrill.explainCurrent(p.state) : null;
+    return (
+      <>
+        <div className="target">
+          {cur.remaining !== cur.score && <div className="muted small">from {cur.score}</div>}
+          {visitsPerFinish(p.cfg) > 1 && <div className="muted small" aria-label="Visit">Visit {cur.visit ?? 1} of {visitsPerFinish(p.cfg)}</div>}
+          <div className="target-score" aria-label="Remaining">{cur.remaining}</div>
+          <div className="darts-left" aria-label={`${cur.dartsLeft} darts left`}>
+            {Array.from({ length: p.cfg.dartsPerVisit }, (_, i) => (
+              <span key={i} className={`dot ${i < p.cfg.dartsPerVisit - cur.dartsLeft ? 'used' : ''}`} />
+            ))}
+          </div>
+          {cur.thrown.length > 0 && <div className="thrown"><RouteChips route={cur.thrown.slice(-(p.cfg.dartsPerVisit - cur.dartsLeft) || cur.thrown.length)} size="sm" /></div>}
+        </div>
+        <div className="plan">
+          {p.showPlan ? (
+            <>
+              <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
+              <RouteChips route={plan} placeholder="No finish this visit: leave a good score" />
+            </>
+          ) : (
+            <span className="muted small">Plan hidden</span>
+          )}
+          <button className="ghost small" onClick={() => p.setShowPlan(!p.showPlan)}>{p.showPlan ? 'Hide' : 'Show'}</button>
+          <button className="ghost small" onClick={() => p.setWhy(!p.why)} aria-expanded={p.why}>Why?</button>
+        </div>
+        {explanation && <RouteExplainer explanation={explanation} />}
+        <DartInput onDart={(hit, at) => p.dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
+      </>
+    );
+}
+
+function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; config: CheckoutDrillConfig; onNext(): void; onUndo(): void }) {
+  const [why, setWhy] = useState(false);
+  const opts = strategyOptions(config);
+  // Above 170 (6- and 9-dart finishes) there is no one-visit route to explain.
+  const e = useMemo(() => (canFinish(round.score, config.dartsPerVisit, config.outRule) ? explain(round.score, config.dartsPerVisit, opts) : null), [round.score, config.dartsPerVisit, opts.outRule, opts.profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const multi = visitsPerFinish(config) > 1;
+  const visitsText = multi && round.visits ? ` (${round.visits} visit${round.visits === 1 ? '' : 's'})` : '';
+  const verdict = useMemo(() => {
+    if (round.outcome !== 'legal' || !round.answer) return null;
+    const r = parseSegments(round.answer.join(' '));
+    return r ? judgeRoute(r, round.score, config.dartsPerVisit, opts) : null;
+  }, [round]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const good = round.outcome === 'correct' || round.outcome === 'checked-out';
+  let title: string;
+  switch (round.outcome) {
+    case 'correct': title = 'Spot on: that\'s the recommended route'; break;
+    case 'legal': title = `That works, but it's #${round.rank} of ${e?.routeCount ?? '?'} routes`; break;
+    case 'illegal': title = `That doesn't check out ${round.score}`; break;
+    case 'checked-out': title = `Checked out in ${round.thrown.length} dart${round.thrown.length === 1 ? '' : 's'}${visitsText}`; break;
+    case 'bust': title = multi ? `Bust in the last visit` : 'Bust'; break;
+    case 'not-finished': title = multi ? `${round.leave} left after ${round.thrown.length} darts` : `${round.leave} left`; break;
+    case 'skipped': title = `Here's the route for ${round.score}`; break;
+  }
+  const reasons = verdict?.reasons.length ? verdict.reasons : round.outcome === 'correct' && e ? e.reasons : [];
+  return (
+    <section className={`feedback ${good ? 'good' : round.outcome === 'skipped' ? 'neutral' : 'bad'}`} aria-live="polite">
+      <div className="eyebrow">Finish {round.score}</div>
+      <h2>{title}</h2>
+      {(round.answer || round.thrown.length > 0) && (
+        <div className="feedback-row"><span className="muted small">{round.answer ? 'You said' : 'You threw'}</span><RouteChips route={round.answer ?? round.thrown} /></div>
+      )}
+      {(!multi || round.recommended) && (
+        <div className="feedback-row"><span className="muted small">{multi ? 'One-visit route' : 'Recommended'}</span><RouteChips route={round.recommended} /></div>
+      )}
+      {!multi && round.outcome === 'not-finished' && round.leave !== null && (
+        <div className="feedback-row">
+          <span className="muted small">Next visit</span>
+          <RouteChips route={bestRoute(round.leave, 3, opts)?.map(label) ?? null} placeholder="no finish, score to set one up" />
+        </div>
+      )}
+      {reasons.length > 0 && (
+        <ul className="reasons-list">{reasons.map((r) => <li key={r.evaluatorId}>{r.text}</li>)}</ul>
+      )}
+      <div className="row actions">
+        <button className="primary" onClick={onNext} autoFocus>Next</button>
+        {e && <button onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>}
+        <button className="ghost" onClick={onUndo}>Undo</button>
+      </div>
+      {why && e && <RouteExplainer explanation={e} />}
+    </section>
+  );
+}
+
+function Summary({ state }: { state: CheckoutDrillState }) {
+  const s = checkoutDrill.summary(state);
+  const missed = state.history.filter((r) => r.outcome !== 'correct' && r.outcome !== 'checked-out');
+  return (
+    <section className="summary">
+      <h2>Session done</h2>
+      <div className="stats">
+        <div><strong>{s.successes}/{s.rounds}</strong><span>{state.config.style === 'quiz' ? 'best route' : 'checked out'}</span></div>
+        <div><strong>{s.successRate === null ? '–' : `${Math.round(s.successRate * 100)}%`}</strong><span>success</span></div>
+        {s.averageDarts !== null && <div><strong>{s.averageDarts.toFixed(1)}</strong><span>darts per checkout</span></div>}
+      </div>
+      {missed.length > 0 && (
+        <>
+          <h3>Worth another look</h3>
+          <ul className="review">
+            {missed.map((r, i) => (
+              <li key={i}>
+                <a href={`#/explore/${r.score}`}>{r.score}</a>
+                <RouteChips route={r.recommended} size="sm" />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="row actions">
+        <button className="primary" onClick={() => navigate('train')}>Train again</button>
+        <button onClick={() => navigate('history')}>History</button>
+      </div>
+    </section>
+  );
+}

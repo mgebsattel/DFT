@@ -1,0 +1,9 @@
+{
+  "name": "@dft/storage",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Persistence behind repository interfaces: in-memory and IndexedDB (Dexie).",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "dexie": "*" }
+}
