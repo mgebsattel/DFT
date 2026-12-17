@@ -33,6 +33,7 @@ function scoreText(r: Row): string {
   }
   if (r.modeId === 'bobs-27') return String(s.score);
   if (r.modeId === 'around-the-clock') return `${String(s.darts)} darts`;
+  if (r.modeId === '121') return s.highest == null ? `0/${s.rounds}` : `up to ${String(s.highest)}`;
   if (r.modeId === 'cricket') return s.marksPerRound == null ? '–' : `${(s.marksPerRound as number).toFixed(1)} MPR`;
   return `${s.successes}/${s.rounds}`;
 }

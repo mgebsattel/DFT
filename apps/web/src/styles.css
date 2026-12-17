@@ -408,3 +408,14 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 }
 .feedback.close { border-color: var(--gold); }
 .draft-left { text-align: center; margin: 0.1rem 0 0.4rem; color: var(--cream); font-variant-numeric: tabular-nums; }
+
+/* Phase 9: 121 ladder */
+.target .target-label strong, .target [aria-label='Target'] { color: var(--cream); font-size: 1.05rem; }
+.ladder-last { text-align: center; margin: 0.6rem 0 0; padding: 0.45rem 0.7rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 0.92rem; }
+.ladder-last.ok { border-color: var(--green); }
+.ladder-last.miss { border-color: #8a3a35; }
+.ladder { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.35rem; }
+.ladder li { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.35rem 0.5rem; border-radius: 8px; background: var(--surface-2); }
+.ladder li a { font-weight: 700; min-width: 2.6rem; font-variant-numeric: tabular-nums; }
+.ladder li.miss a { color: #ff8a80; }
+.field > .segmented { align-self: flex-start; }

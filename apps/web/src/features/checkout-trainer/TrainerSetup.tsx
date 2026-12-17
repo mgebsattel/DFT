@@ -187,14 +187,14 @@ export function Segmented({ value, options, onChange }: { value: string; options
 }
 
 /** Rounds: presets plus a number of your own (empty = open-ended). */
-export function RoundsField({ value, onChange }: { value: number | null; onChange(v: number | null): void }) {
+export function RoundsField({ value, onChange, label = 'Rounds' }: { value: number | null; onChange(v: number | null): void; label?: string }) {
   return (
     <div className="field">
-      <span>Rounds</span>
+      <span>{label}</span>
       <div className="row rounds-field">
         <Segmented value={String(value)} options={ROUNDS.map(([l, n]) => [String(n), l])} onChange={(v) => onChange(v === 'null' ? null : Number(v))} />
         <Stepper
-          label="Number of rounds" min={1} max={500} placeholder="∞" allowEmpty emptyStart={10}
+          label={`Number of ${label.toLowerCase()}`} min={1} max={500} placeholder="∞" allowEmpty emptyStart={10}
           value={value} onChange={(v) => onChange(v === null ? null : Math.floor(v))}
         />
       </div>

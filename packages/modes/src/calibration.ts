@@ -10,6 +10,7 @@ import { effectiveEvents } from './game-mode';
 import { x01, type X01Config, type X01Event } from './x01/x01';
 import { setupDrill, type SetupDrillConfig, type SetupEvent } from './setup-drill/setup-drill';
 import { aroundTheClock, atcAim, type AroundTheClockConfig, type AroundTheClockEvent } from './training/around-the-clock';
+import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from './training/one-twenty-one';
 import { bobs27, bobsAim, type Bobs27Config, type Bobs27Event } from './training/bobs-27';
 import { cricket, type CricketConfig, type CricketEvent } from './training/cricket';
 
@@ -40,6 +41,8 @@ export interface ThrownDart {
  * Your darts in one session, in order, in every mode. The aim is the one stored with the dart (phase 8) or, for
  * older sessions, the plan shown at that moment. Cricket has no known aim (you choose your number).
  */
+const DARTS_IN_VISIT = 3;
+
 export function thrownDarts(s: StoredSession): ThrownDart[] {
   const out: ThrownDart[] = [];
   const push = (e: { hit: string; at?: { x: number; y: number }; aim?: string }, aim: () => string | null, dartInVisit: number) =>
@@ -73,6 +76,12 @@ export function thrownDarts(s: StoredSession): ThrownDart[] {
     for (const e of effectiveEvents(s.events as SetupEvent[])) {
       if (e.type === 'dart') push(e, () => setupDrill.plan(state)?.[0] ?? null, state.current ? 3 - state.current.dartsLeft : 0);
       state = setupDrill.apply(state, e);
+    }
+  } else if (s.modeId === oneTwentyOne.id) {
+    let state = oneTwentyOne.init(s.config as OneTwentyOneConfig);
+    for (const e of effectiveEvents(s.events as OneTwentyOneEvent[])) {
+      if (e.type === 'dart' && state.current) push(e, () => oneTwentyOne.plan(state)?.[0] ?? null, DARTS_IN_VISIT - state.current!.dartsLeft);
+      state = oneTwentyOne.apply(state, e);
     }
   } else if (s.modeId === aroundTheClock.id) {
     const cfg = s.config as AroundTheClockConfig;

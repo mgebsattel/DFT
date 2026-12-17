@@ -277,6 +277,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **6 – Whole legs & real scatter** ✅ | Leg engine (expected visits from any score), multi-visit set-up advice, computer opponent, dartboard input with landing positions, elliptical scatter with aim bias fitted from your darts (auto-refreshing), settings in exports |
 | **7 – Profiles & insights** ✅ | Several players per device (own sessions, settings, stats), X01 games between profiles count for each, insights: hit rates against your scatter, what choices cost, scoring vs finishing, finishing by range, misses, warm-up, pressure, weekly trend, practice suggestions |
 | **8 – Where your darts land** ✅ | Board input in every game (aim stored per dart), Bob's 27 dart by dart, X01 visit totals, throw analysis (distance to aim, drift, grouping, across/along the ring, by dart, by target), dots and heat map after every game and in Insights |
+| **9 – 121 checkout ladder** ✅ | Finish the target within 9 darts (or 3/6) and it goes up by one; a miss drops back (last checkout, same target, or start). Planned dart by dart, "If I miss?" tree, ladder summary, throw analysis |
 
 ## 13. Key design decisions (summary)
 
@@ -558,4 +559,15 @@ questions: `docs/PHASE-8-PLAN.md`.
   legs). The best aim is the leg engine's for your scatter, which can differ from the chart-like hint of the
   standard engine.
 - **Not built:** aims for visits entered as a total.
+
+## 24. Phase 9 status (2026-12-17)
+
+**121 checkout ladder.** `oneTwentyOne` in `packages/modes/src/training/one-twenty-one.ts` (mode id `'121'`), on the Play page under Finishing.
+
+- Config: `start` (default 121), `visits` 1–3 (3 = 9 darts), `onMiss` `'safe' | 'stay' | 'start'` (back to the last checkout, the same target, or the start), `rounds` (targets; null = until "End game"), plus the drill's strategy fields (`strategyOptions` now takes just those).
+- Events: `dart {hit, at?, aim?}` and `end`. A bust ends the visit and the next visit starts from the visit start; after the last visit the target counts as missed. Targets that can't be finished in the allowed visits (bogey numbers with one visit) are skipped (`finishableWithin`); the top is capped (170 / 340 / 501).
+- `plan`: best route for the darts in this visit, else the leg engine (skill model, ≤ `LEG_MAX_SCORE`) or `adviseSetup`. `explainCurrent` for Why? and the decision tree.
+- Summary: `highest` checkout (your ceiling), successes/rounds, `dartsPerCheckout`. History shows "up to N". `thrownDarts` includes 121, so its darts feed calibration and the throw analysis.
+- Specs: `tests/roadmap/phase-9-121.test.ts` (8), `apps/web/test/phase-9-ui.test.tsx` (1).
+- Not yet: 121 in Insights (ceiling trend over time), visit-total entry.
 

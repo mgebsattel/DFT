@@ -10,6 +10,7 @@ export * from './x01/stats';
 export * from './training/around-the-clock';
 export * from './training/bobs-27';
 export * from './training/cricket';
+export * from './training/one-twenty-one';
 export * from './x01/bot';
 export * from './insights/insights';
 export * from './analysis/throws';

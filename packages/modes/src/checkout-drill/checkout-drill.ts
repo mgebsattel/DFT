@@ -113,7 +113,8 @@ export const DEFAULT_DRILL_CONFIG: CheckoutDrillConfig = Object.freeze({
   favouriteDoubles: Object.freeze([]),
 }) as CheckoutDrillConfig;
 
-export function strategyOptions(config: CheckoutDrillConfig): StrategyOptions {
+/** Strategy for a config with the drill's strategy fields (also used by 121). */
+export function strategyOptions(config: Pick<CheckoutDrillConfig, 'outRule' | 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec'>): StrategyOptions {
   return {
     outRule: config.outRule,
     profile:
