@@ -24,10 +24,10 @@ function logo(x: number, y: number, roundCorners: boolean): RGBA | null {
     if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) return null;
   }
   const d = Math.hypot(x - 256, y - 256);
-  if (d <= 10) return hex('#3f9a6b');
-  if (d <= 26) return hex('#c8423b');
-  if (d >= 81 && d <= 103) return hex('#3f9a6b');
-  if (d >= 139 && d <= 161) return hex('#c8423b');
+  if (d <= 10) return hex('#c8423b');
+  if (d <= 26) return hex('#3f9a6b');
+  if (d >= 81 && d <= 103) return hex('#c8423b');
+  if (d >= 139 && d <= 161) return hex('#3f9a6b');
   if (d >= 185 && d <= 195) return hex('#e8e2d0');
   if (d <= 190) return hex('#1d2b25');
   return BG;

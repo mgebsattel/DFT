@@ -125,7 +125,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 
 .app { max-width: 760px; margin: 0 auto; padding: 0 0 env(safe-area-inset-bottom); }
 main { padding: 0 1rem 3rem; }
-.topbar { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1rem; position: sticky; top: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); z-index: 5; }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1rem; position: sticky; top: 0; background: var(--bg); z-index: 5; }
 .brand { background: none; border: none; font-weight: 800; font-size: 1.15rem; padding: 0.3rem 0; letter-spacing: 0.04em; }
 .brand-mark { color: var(--red); }
 .topbar nav { display: flex; gap: 0.25rem; }
@@ -335,11 +335,12 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .topbar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'brand nav profile'; gap: 0.5rem; }
 .topbar .brand { grid-area: brand; white-space: nowrap; justify-self: start; }
 /* The sticky bar covers the iPhone status bar area (status bar style black-translucent). */
-.topbar { padding-top: max(0.6rem, env(safe-area-inset-top)); }
+/* Solid bar, first row clearly below the status bar: iOS 26 fades whatever sits right under it. */
+.topbar { padding-top: calc(0.6rem + env(safe-area-inset-top)); box-shadow: 0 1px 0 var(--line); }
 .topbar nav { grid-area: nav; justify-content: flex-end; }
 .topbar .profile-switch { grid-area: profile; align-self: center; }
 @media (max-width: 560px) {
-  .topbar { grid-template-columns: 1fr auto; grid-template-areas: 'brand profile' 'nav nav'; row-gap: 0.25rem; padding: 0.4rem 0.75rem; padding-top: max(0.4rem, env(safe-area-inset-top)); }
+  .topbar { grid-template-columns: 1fr auto; grid-template-areas: 'brand profile' 'nav nav'; row-gap: 0.25rem; padding: 0.4rem 0.75rem; padding-top: calc(0.5rem + env(safe-area-inset-top)); }
   .topbar nav { justify-content: space-between; }
   .topbar nav a { padding: 0.45rem 0.5rem; }
   .profile-switch { max-width: 9rem; }
