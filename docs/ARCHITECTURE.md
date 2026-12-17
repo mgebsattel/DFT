@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–15 are built; what each one delivered is in its status section (§14, §16–§30).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–16 are built; what each one delivered is in its status section (§14, §16–§31).
 
 ## 1. Goals
 
@@ -285,6 +285,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **13 – Goals, streaks & bests** ✅ | Streak of training days, weekly goals (training days, scoring average, doubles rate) on the home page, personal bests per comparable kind on Stats, "New best" on game summaries |
 | **14 – Around the Clock variants** ✅ | Jump by ring (double skips one number, treble two), jump by value (to the number after what you scored), bulls to finish (outer 1, bull 2) |
 | **15 – Routes from your doubles** ✅ | Measured hit rate ÷ predicted per double feeds both engines (personal throw model; "your doubles" criterion), set-ups included; kept up to date, stored per session, switchable on Strategy |
+| **16 – Finish map** ✅ | Every finish 2–170 coloured by your one-visit checkouts (trainer at the board, X01, 121) against your scatter, or by route knowledge (quiz); tap a finish or a row to see details and practise it |
 
 ## 13. Key design decisions (summary)
 
@@ -684,4 +685,23 @@ questions: `docs/PHASE-8-PLAN.md`.
   - Strategy: section "Your doubles in routes" with the switch (saves at once) and the ratios. The criterion has no slider.
   - Explore's recommended route has the label "Recommended route".
 - **Specs.** `tests/roadmap/phase-15-your-doubles.test.ts` (7), `apps/web/test/phase-15-ui.test.tsx` (2).
+
+## 31. Phase 16 status (2026-12-17)
+
+**Finish map** (`#/finishes`, linked from Stats).
+
+- **Data.** `finishMap(sessions, model, outRule)` in `packages/modes/src/analysis/finishes.ts` gives one cell per score 2–170.
+  - Board visits come from three places: one-visit checkout drills at the board, your own X01 visits (your seat) that start on a 3-dart finish, and every visit of the 121 ladder. Each cell counts them per source.
+  - The quiz layer has quiz rounds with credit (`roundCredit`).
+  - `expected` = `checkoutSolver(model).pFinish(n, 3)` with the **plain** scatter model (`modelOf`), like the doubles report.
+- **Verdicts.**
+  - Board: under `MIN_MAP_VISITS` (3) the verdict is "few". Otherwise a binomial z-score of checkouts against visits × expected: |z| ≥ `MAP_Z` (1.5) is better or worse, anything else "expected". High finishes therefore rarely read "worse": with a 1% expectation, missing them is normal.
+  - Quiz: credit pulled toward 50% (+1/+2): good ≥ 75%, ok ≥ 50%, else weak.
+- **Ranges.** `mapRange(cells, from, to)` sums visits, checkouts, the expected checkouts and quiz credit, with its own z-verdict. `mapPracticeWeights(cells, from, to, layer)` gives every finish in the range a weight (0.5 untried; 0.3 + 6·weakness² played), which feeds a `weighted` drill source.
+- **Web.** `features/finishes/FinishMap.tsx`:
+  - A layer switch: At the board / Routes.
+  - A grid in rows of ten. Row buttons are named "Row 40–49"; cell buttons are named "<n>: …" with the counts and verdict. Scores without a finish are disabled.
+  - Tapping a finish shows its recommended route (your options), visits by source, your rate vs your scatter, quiz credit, "Practise <n>" (10 rounds of a fixed drill, board or quiz by layer) and "Explore <n>".
+  - Tapping a row shows the range totals and "Practise <from>–<to>" (weighted, weakest first). The details scroll into view on a phone.
+- **Specs.** `tests/roadmap/phase-16-finish-map.test.ts` (5), `apps/web/test/phase-16-ui.test.tsx` (2).
 

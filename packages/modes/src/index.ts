@@ -19,3 +19,4 @@ export * from './analysis/doubles';
 export * from './training/plan';
 export * from './training/scoring';
 export * from './progress/progress';
+export * from './analysis/finishes';

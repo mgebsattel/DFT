@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-17)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§30.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§31.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 245 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–15 done, phase 5 is
+- **Checks:** 252 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–16 done, phase 5 is
   13/14 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -83,6 +83,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 13 | Goals, streaks, personal bests (`Settings.goals`, `#/goals`, §28) |
 | 14 | Around the Clock variants: jump by ring, jump by value, bulls to finish (§29) |
 | 15 | Routes from your measured doubles (§30) |
+| 16 | Finish map `#/finishes`: every finish against your scatter, tap to practise (§31) |
 
 ### Notes on recent work
 
@@ -137,8 +138,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
   - A full X01 game between two profiles (automated tests cover it).
   - The insights page with lots of data.
   - The "~visits" hint with the skill engine on.
-- **Data and stats ideas** offered to the user on 2026-12-17 (they picked "routes from your doubles", built as phase 15):
-  - Finish map: every score 2–170 coloured by your checkout rate; tap to see attempts or drill it.
+- **Data and stats ideas** offered to the user on 2026-12-17 (built so far: routes from your doubles = phase 15, finish map = phase 16):
   - Compare two periods ("last 30 days vs before", with whether the change is more than chance).
   - Trends as charts (scoring, doubles, checkout, 121 high, with the weekly goal drawn in).
   - Your board: landings per target with the average miss and spread as an ellipse.

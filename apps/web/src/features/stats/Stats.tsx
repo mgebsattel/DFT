@@ -127,9 +127,15 @@ export function Stats() {
 
 function InsightsLink() {
   return (
-    <a className="insights-link card" href="#/insights">
-      <strong>Insights →</strong>
-      <span className="muted small">What your darts say about your game: weak doubles, costly choices, how you miss, pressure.</span>
-    </a>
+    <>
+      <a className="insights-link card" href="#/insights">
+        <strong>Insights →</strong>
+        <span className="muted small">What your darts say about your game: weak doubles, costly choices, how you miss, pressure.</span>
+      </a>
+      <a className="insights-link card" href="#/finishes">
+        <strong>Finish map →</strong>
+        <span className="muted small">Every finish 2–170: where you check out better or worse than your scatter predicts. Tap to practise.</span>
+      </a>
+    </>
   );
 }
