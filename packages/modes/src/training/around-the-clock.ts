@@ -6,6 +6,8 @@ export interface AroundTheClockConfig {
   /** Which ring counts: any segment of the number, or only its double / treble. */
   readonly ring: 'any' | 'double' | 'treble';
   readonly includeBull: boolean;
+  /** Play these targets in this order instead of 1–20 (25 = bull), e.g. your weak doubles from the training plan. */
+  readonly targets?: readonly number[];
 }
 
 export type AroundTheClockEvent = { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at when it was thrown (phase 8). */ readonly aim?: string };
@@ -47,7 +49,7 @@ export const aroundTheClock: GameMode<AroundTheClockConfig, AroundTheClockState,
   name: 'Around the Clock',
   defaultConfig: Object.freeze({ ring: 'any', includeBull: true }),
 
-  init: (config) => ({ config, target: 1, darts: 0, hits: 0, perTarget: [], dartsOnTarget: 0 }),
+  init: (config) => ({ config, target: config.targets ? config.targets[0] ?? null : 1, darts: 0, hits: 0, perTarget: [], dartsOnTarget: 0 }),
 
   apply(s, e) {
     if (s.target === null || e.type !== 'dart') return s;
@@ -57,7 +59,9 @@ export const aroundTheClock: GameMode<AroundTheClockConfig, AroundTheClockState,
     const onTarget = s.dartsOnTarget + 1;
     if (!counts(seg, s.target, s.config.ring)) return { ...s, darts, dartsOnTarget: onTarget };
     const perTarget = [...s.perTarget, { target: s.target, darts: onTarget }];
-    const next = s.target === BULL_TARGET ? null : s.target === 20 ? (s.config.includeBull ? BULL_TARGET : null) : s.target + 1;
+    const next = s.config.targets
+      ? s.config.targets[perTarget.length] ?? null
+      : s.target === BULL_TARGET ? null : s.target === 20 ? (s.config.includeBull ? BULL_TARGET : null) : s.target + 1;
     return { ...s, target: next, darts, hits: s.hits + 1, perTarget, dartsOnTarget: 0 };
   },
 

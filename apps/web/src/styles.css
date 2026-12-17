@@ -426,3 +426,31 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .backup { margin-bottom: 1.2rem; }
 .backup h2 { margin-top: 0; }
 .field.inline { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 0; }
+
+/* Today's training (phase 11) */
+.plan-card { margin: 1.2rem 0 0.4rem; }
+.plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+.plan-head h2 { margin: 0; }
+.plan-items { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.5rem; }
+.plan-item { display: grid; grid-template-columns: 1.4rem 1fr auto; gap: 0.6rem; align-items: center; padding: 0.55rem 0.6rem; border: 1px solid var(--line); border-radius: 10px; }
+.plan-item.next { border-color: var(--green); }
+.plan-item.done { opacity: 0.6; }
+.plan-check { width: 1.3rem; height: 1.3rem; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 0.8rem; color: var(--green); }
+.plan-item.done .plan-check { border-color: var(--green); }
+.plan-text { min-width: 0; }
+.plan-why { display: block; margin-top: 0.15rem; }
+.plan-foot { justify-content: space-between; align-items: center; margin-top: 0.7rem; }
+.doubles-fav { margin: 0.4rem 0 0.8rem; }
+.doubles-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.doubles-table th, .doubles-table td { padding: 0.35rem 0.5rem; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.doubles-table th:first-child, .doubles-table td:last-child { text-align: left; }
+.doubles-table tr.worse th[scope='row'] { color: var(--red); }
+.doubles-table tr.better th[scope='row'] { color: var(--green); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 420px) {
+  .doubles-table { font-size: 0.85rem; }
+  .doubles-table th, .doubles-table td { padding: 0.35rem 0.3rem; }
+  .doubles-table th:last-child, .doubles-table td:last-child { display: none; }
+  .plan-item { grid-template-columns: 1.3rem 1fr; }
+  .plan-item > button { grid-column: 2; justify-self: start; }
+}

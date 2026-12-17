@@ -15,3 +15,5 @@ export * from './x01/bot';
 export * from './insights/insights';
 export * from './analysis/throws';
 export * from './analysis/choices';
+export * from './analysis/doubles';
+export * from './training/plan';

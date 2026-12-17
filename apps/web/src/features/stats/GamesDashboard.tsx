@@ -18,7 +18,8 @@ export function GamesDashboard() {
   useEffect(() => {
     void sessions.list().then((rows) => {
       const x = rows.filter((r) => r.modeId === 'x01');
-      const atc = rows.filter((r) => r.modeId === 'around-the-clock' && r.finished)
+      // Full rounds only: a training-plan round on a few chosen doubles isn't comparable.
+      const atc = rows.filter((r) => r.modeId === 'around-the-clock' && r.finished && !(r.config as AroundTheClockConfig).targets)
         .map((r) => replay(aroundTheClock, r.config as AroundTheClockConfig, r.events as never).darts);
       const bobs = rows.filter((r) => r.modeId === 'bobs-27' && r.finished)
         .map((r) => replay(bobs27, r.config as Bobs27Config, r.events as never).score);

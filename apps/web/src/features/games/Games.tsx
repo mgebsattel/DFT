@@ -481,7 +481,10 @@ function AtcScreen({ id }: { id: string }) {
           <div className="target">
             <div className="muted small">Target</div>
             <div className="target-score" aria-label="Target">{targetLabel(state.target, state.config.ring)}</div>
-            <div className="muted small">{state.dartsOnTarget} dart{state.dartsOnTarget === 1 ? '' : 's'} on this one</div>
+            <div className="muted small">
+              {state.config.targets && <>{state.perTarget.length + 1} of {state.config.targets.length} · </>}
+              {state.dartsOnTarget} dart{state.dartsOnTarget === 1 ? '' : 's'} on this one
+            </div>
           </div>
           <DartInput
             onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: atcAim(state.target!, state.config.ring), ...(at ? { at } : {}) })}

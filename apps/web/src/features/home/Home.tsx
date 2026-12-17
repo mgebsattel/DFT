@@ -1,6 +1,7 @@
 import { ModeGrid } from '../../components/ModeGrid';
 import { navigate } from '../../app/router';
 import { BackupReminder } from '../../components/Backup';
+import { TrainingPlanCard } from '../../components/TrainingPlan';
 
 export function Home() {
   return (
@@ -14,6 +15,8 @@ export function Home() {
           <button onClick={() => navigate('explore')}>Look up a finish</button>
         </div>
       </section>
+
+      <TrainingPlanCard />
 
       <h2>Modes</h2>
       <ModeGrid />

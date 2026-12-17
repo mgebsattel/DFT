@@ -3,6 +3,7 @@
  * from the stored sessions by replaying them, and judged against the player's own scatter (the throw model), so
  * "good" means better than someone with your accuracy would do, not better than a pro.
  */
+import { doublesReport } from '../analysis/doubles';
 import {
   SKILL_LEVELS, adviseLeg, canFinish, fitScatter, label, legSolver, minDartsToFinish, parseSegment, throwModelFor,
   type OutRule, type Segment, type ThrowSpec,
@@ -235,7 +236,8 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
   // Targets: doubles, trebles and the bull, against the model.
   const groups = new Map<Segment, VisitDart[]>();
   for (const d of all) {
-    if (d.aim.ring === 'S' || d.aim.ring === 'MISS' || d.aim.ring === 'SB') continue;
+    // Doubles and the bull come from the doubles report (it also counts Bob's 27 rounds entered as hit counts).
+    if (d.aim.ring === 'S' || d.aim.ring === 'MISS' || d.aim.ring === 'SB' || d.aim.ring === 'D' || d.aim.ring === 'DB') continue;
     groups.set(d.aim, [...(groups.get(d.aim) ?? []), d]);
   }
   const targets: TargetInsight[] = [...groups].map(([aim, ds]) => {
@@ -245,7 +247,11 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
     const z = (hits - n * p) / Math.sqrt(n * p * (1 - p));
     const verdict: Verdict = n < MIN_TARGET_DARTS ? 'few darts' : z >= Z ? 'better' : z <= -Z ? 'worse' : 'as expected';
     return { aim: label(aim), darts: n, hits, rate: hits / n, expected: p, z, verdict };
-  }).sort((a, b) => b.darts - a.darts);
+  });
+  for (const r of doublesReport(sessions, model).doubles) {
+    targets.push({ aim: r.double, darts: r.darts, hits: r.hits, rate: r.rate, expected: r.expected, z: r.z, verdict: r.darts < MIN_TARGET_DARTS ? 'few darts' : r.verdict });
+  }
+  targets.sort((a, b) => b.darts - a.darts);
   const suggestedFavourites = targets
     .filter((t) => t.verdict === 'better' && /^D\d+$/.test(t.aim))
     .sort((a, b) => b.z - a.z)

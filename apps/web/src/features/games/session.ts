@@ -5,11 +5,12 @@ import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 
 /** Create, save and open a session of any mode. */
-export async function startGame<C, S, E extends { type: string }>(repos: Repositories, mode: GameMode<C, S, E>, config: C) {
+export async function startGame<C, S, E extends { type: string }>(repos: Repositories, mode: GameMode<C, S, E>, config: C): Promise<string> {
   const now = Date.now();
   const id = newSessionId();
   await repos.sessions.save({ id, modeId: mode.id, config, events: [], createdAt: now, updatedAt: now, finished: false, summary: mode.summary(mode.init(config)) });
   navigate(`game/${id}`);
+  return id;
 }
 
 /** Load a session, replay it, and append events (with undo) as the player plays. */

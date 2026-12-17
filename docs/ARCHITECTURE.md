@@ -279,6 +279,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **8 – Where your darts land** ✅ | Board input in every game (aim stored per dart), Bob's 27 dart by dart, X01 visit totals, throw analysis (distance to aim, drift, grouping, across/along the ring, by dart, by target), dots and heat map after every game and in Insights |
 | **9 – 121 checkout ladder** ✅ | Finish the target within 9 darts (or 3/6) and it goes up by one; a miss drops back (last checkout, same target, or start). Planned dart by dart, "If I miss?" tree, ladder summary, throw analysis |
 | **10 – Automatic backup** ✅ | Backup reminder (home and Play page), one-tap backup through the share sheet (iPhone: Save to Files / iCloud Drive) or a download, every profile's settings in the file, persistent storage request |
+| **11 – Training plan & doubles** ✅ | Today's training on the home page (warm-up, your weakest doubles, your weakest finishes, the 121 ladder just below your best), kept for the day; a doubles report from every mode (rate against your scatter, where misses go, safest doubles → favourites) |
 
 ## 13. Key design decisions (summary)
 
@@ -582,3 +583,15 @@ questions: `docs/PHASE-8-PLAN.md`.
 - Specs: `tests/roadmap/phase-10-backup.test.ts` (5), `apps/web/test/phase-10-ui.test.tsx` (4).
 - Not yet: sync between devices (phase 5's todo).
 
+## 26. Phase 11 status (2026-12-17)
+
+**Training plan & doubles report.**
+
+- `packages/modes/src/analysis/doubles.ts`: `doublesReport(sessions, model)` counts every dart aimed at a double or the bull in every mode (via `thrownDarts`), plus Bob's 27 rounds entered as a hit count (3 darts at the round's double, misses without position). Per double: darts, hits, rate, `expected` (`model.p`), misses `inside` (the single / 25), `outside` (off the board), `beside` (a neighbour), `other`; `smoothed` = rate pulled toward expected with 10 prior darts; verdict as in Insights. `safest`: doubles with ≥ 15 darts hit at least as often as expected, best first; `weakest`: ≥ 15 darts, none better than expected, weakest first. Insights take their doubles rows from here (so Bob's 27 hit counts now count there too).
+- `packages/modes/src/training/plan.ts`: `trainingPlan({doubles, finishes, ladderHighs, date, outRule})` → four items, each with a title, a "why" for you, a size and a `start` {modeId, config}:
+  1. warm-up: Around the Clock, any segment, with the bull;
+  2. doubles: Around the Clock on your two weakest doubles, three times round (new optional `AroundTheClockConfig.targets`); without enough data Bob's 27;
+  3. finishing: the checkout trainer at the board on your 8 weakest finishes (`weakestOnlyWeights`) when you miss some; else 41–80;
+  4. 121 from your best of the last three games minus 10 (61–160), else 101.
+- Web: `app/plan.ts` generates the plan once a day per profile and keeps it in localStorage (`dft.plan.<profileId>`) with the session started from each item, so it doesn't shift while you play; items are to do / started (Continue) / done (finished session). `components/TrainingPlan.tsx` on the home page ("New plan" regenerates). `features/doubles/Doubles.tsx` at `#/doubles` (link from the plan): summary, safest / weakest, "Make … my favourite doubles", table. `startDrill` and `startGame` now return the new session id. Around the Clock rounds with a `targets` list stay out of the Games dashboard's best and show "N targets" in History.
+- Specs: `tests/roadmap/phase-11-plan.test.ts` (6), `apps/web/test/phase-11-ui.test.tsx` (2).
