@@ -131,28 +131,39 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## Open items and ideas
 
-- **On hold:** live sync between devices (needs a backend).
-- **Known limitations:**
-  - In games between profiles, hints follow the strategy of the profile that started the game.
-  - The first X01 player defaults to "You", so shared games read "You v Sam" in the other profile's History.
-  - The computer opponent uses round scatter only.
-  - The leg engine assumes the same throw model for every dart.
-  - The Standard engine's route quality is 93.8% against the reference chart. The disagreements are listed by `npm run progress`.
-- **Not yet seen in the browser:**
-  - A full X01 game between two profiles (automated tests cover it).
-  - The insights page with lots of data.
-  - The "~visits" hint with the skill engine on.
-- **Data and stats ideas** offered to the user on 2026-12-17 (built so far: routes from your doubles = phase 15, finish map = phase 16, trend charts = phase 17, session cache = phase 18):
-  - Compare two periods ("last 30 days vs before", with whether the change is more than chance).
-  - Your board: landings per target with the average miss and spread as an ellipse.
-  - Visit-score and 1st/2nd/3rd-dart breakdown; hit rate across a session (warm-up and tiredness).
-  - CSV export.
-- **Other ideas** (not agreed with the user yet):
-  - Default player names from the active profile.
-  - Per-seat strategy in shared games.
-  - Elliptical scatter for the computer opponent.
-  - Games from the user's list: finish duel against the computer, Catch 40, Halve-It, Shanghai, Killer.
-  - Live sync.
+### Suggested next (offered to the user, not yet agreed)
+
+Recommended order: 1, then 2. The user picks one; build it as the next phase (specs first).
+
+1. **Compare two periods.** "Last 30 days vs before" (or two chosen ranges): scoring average, doubles rate, checkout rate against your scatter, and the scatter itself. Each with the change and whether it is more than chance. It answers "is my training working?" directly. The data comes from `weeklyTrends` / `doublesReport` / `mapRange` (phase 17 and 16) over two session sets.
+2. **Your board.** Your landings for one target or all of them, with the average miss and the spread drawn as an ellipse. Filter by target, period and mode. Shows things like "you land low-left on D16". Positions come from `landingsOf` (phase 8); the dataviz rules apply (see phase 17).
+3. **Visit and dart breakdown.** A chart of visit scores in the scoring trainer (how often 26, 41, 60, 100+) and the hit rate on the 1st, 2nd and 3rd dart of a visit: are you inconsistent, or do you fade within a visit?
+4. **Session curve.** Hit rate across a session (darts 1–9, 10–30, 30+): warm-up and tiredness, and a suggested session length. It extends the warm-up check in Insights.
+5. **CSV export.** Darts, visits and sessions as a spreadsheet for your own analysis (History, next to Export / Import).
+
+Already built from the same list (2026-12-17): routes from your doubles (15), finish map (16), trend charts (17), session cache (18). Press and drag on the board (19) came from the user's feedback on zoom-to-tap.
+
+### Other ideas (not agreed yet)
+
+- Default X01 player names from the active profile (shared games read "You v Sam" in the other profile's History).
+- Each player's own strategy in shared games (hints follow the profile that started the game).
+- Elliptical scatter for the computer opponent (it uses round scatter only).
+- More games from the user's list: finish duel against the computer, Catch 40, Halve-It, Shanghai, Killer.
+- **Insights on first open:** the first Insights run after each app start still rates every X01 game (about 20 ms each plus a leg-engine build of about 1 s), in the background worker. Removing it needs a cache stored on the device (Dexie, keyed by the throw-model id, which changes when the scatter is refitted).
+- **Board marker:** 52 px above the fingertip (44 px plus one marker diameter, phase 19). The user may still tune it after trying it on the phone.
+- **On hold:** live sync between devices (needs a backend). Export / Import and the backup reminder cover it for now.
+
+### Known limitations
+
+- The leg engine assumes the same throw model for every dart.
+- The Standard engine's route quality is 93.8% against the reference chart. The disagreements are listed by `npm run progress`.
+
+### Not yet seen in the browser
+
+- A full X01 game between two profiles (automated tests cover it).
+- Insights, trends and the finish map with a lot of real data (multi-week lines in the trend charts in particular).
+- The "~visits" hint with the skill engine on.
+- Press and drag with a real finger on an iPhone. It was checked with simulated touch events only.
 
 ## The user
 
