@@ -27,6 +27,8 @@ const STEP = Math.PI / 10;
  * Press, drag the marker to where the dart is, let go.
  */
 const TOUCH_LIFT = 44;
+/** Marker radius in board mm at full-board view (scaled with zoom, so it is the same size on screen). */
+const MARKER_R = 4.5;
 /** A touch screen fires a click after the touch ends: ignore clicks for this long after a touch placed a dart. */
 const CLICK_AFTER_TOUCH_MS = 700;
 
@@ -113,20 +115,27 @@ export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, childr
     onDart(seg === MISS ? 'Miss' : label(seg), { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 });
   }
 
+  /** Screen pixels between fingertip and marker: TOUCH_LIFT plus one marker diameter, as drawn on this board. */
+  const lift = () => {
+    const w = svg.current?.getBoundingClientRect().width ?? 0;
+    const unitsWide = focus ? ZOOM_SPAN : 2 * VIEW;
+    return TOUCH_LIFT + (w > 0 ? (2 * MARKER_R * scale * w) / unitsWide : 0);
+  };
+
   // Touch and pen: press, drag the marker (lifted above the finger), let go to place. A mouse clicks as before.
   const isTouch = (e: React.PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
   const touchHandlers = (fallback: LandingPoint) => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (disabled || !isTouch(e) || aim) return;
-      setAim({ at: point(e, fallback, TOUCH_LIFT), pointer: e.pointerId });
+      setAim({ at: point(e, fallback, lift()), pointer: e.pointerId });
     },
     onPointerMove: (e: React.PointerEvent) => {
       if (!aim || e.pointerId !== aim.pointer) return;
-      setAim({ at: point(e, fallback, TOUCH_LIFT), pointer: e.pointerId });
+      setAim({ at: point(e, fallback, lift()), pointer: e.pointerId });
     },
     onPointerUp: (e: React.PointerEvent) => {
       if (!aim || e.pointerId !== aim.pointer) return;
-      const at = point(e, fallback, TOUCH_LIFT);
+      const at = point(e, fallback, lift());
       setAim(null);
       clicksOffUntil.current = Date.now() + CLICK_AFTER_TOUCH_MS;
       place(at);
@@ -170,7 +179,7 @@ export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, childr
           return (
             <g className="aim" aria-hidden pointerEvents="none">
               {a.shape && ('d' in a.shape ? <path className="aim-area" d={a.shape.d} /> : <circle className="aim-area" r={a.shape.r} />)}
-              <circle className="aim-dot" cx={aim.at.x} cy={-aim.at.y} r={4.5 * scale} />
+              <circle className="aim-dot" cx={aim.at.x} cy={-aim.at.y} r={MARKER_R * scale} />
             </g>
           );
         })()}

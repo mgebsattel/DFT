@@ -767,7 +767,7 @@ questions: `docs/PHASE-8-PLAN.md`.
 
 - **Touch and pen only** (`pointerType` touch or pen). A mouse still clicks and records at once, so mouse users and the existing UI specs are unchanged.
 - **Press, drag, let go.**
-  - **Press:** shows a gold marker `TOUCH_LIFT` (44 px) above the fingertip, so the finger doesn't hide the spot.
+  - **Press:** shows a gold marker above the fingertip, so the finger doesn't hide the spot. The gap is `TOUCH_LIFT` (44 px) plus one marker diameter as drawn (`MARKER_R`, about 8 px on a phone, the same zoomed), so about 52 px.
   - **Highlight:** the area under the marker gets a gold outline in its real shape (`areaAt`: wedge path, ring sector, or the bull circles; nothing for a miss).
   - **Label:** a pill (role status "Aiming") names the area. It sits in the half of the board away from the marker, so it never covers where you're aiming.
   - **Moves** update all three. **Releasing** places the dart through the same `place()` as a click; **pointercancel** places nothing.
