@@ -282,6 +282,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **11 – Training plan & doubles** ✅ | Today's training on the home page (warm-up, your weakest doubles, your weakest finishes, the 121 ladder just below your best), kept for the day; a doubles report from every mode (rate against your scatter, where misses go, safest doubles → favourites) |
 | **12 – Scoring trainer** ✅ | Visits at a treble with a one-tap aim switch (bed blocked → T19), average, 100+/140+/180, treble and number rates per aim; where to aim for your scatter (expected points per visit for every treble and the bull) |
 | **13 – Goals, streaks & bests** ✅ | Streak of training days, weekly goals (training days, scoring average, doubles rate) on the home page, personal bests per comparable kind on Stats, "New best" on game summaries |
+| **14 – Around the Clock variants** ✅ | Jump by ring (double skips one number, treble two), jump by value (to the number after what you scored), bulls to finish (outer 1, bull 2) |
 
 ## 13. Key design decisions (summary)
 
@@ -639,4 +640,22 @@ questions: `docs/PHASE-8-PLAN.md`.
   - The Stats dashboard's "Training games" became "Personal bests" from `personalBests`. This fixes Around the Clock rounds on doubles being compared with any-segment rounds. The X01 dashboard now uses your seat in games between profiles.
 - Specs: `tests/roadmap/phase-13-goals.test.ts` (8), `apps/web/test/phase-13-ui.test.tsx` (2).
 - Not included: reminders or notifications. Push to an iPhone web app needs a server.
+
+## 29. Phase 14 status (2026-12-17)
+
+**Around the Clock variants.**
+
+- `AroundTheClockConfig.jump?` (ring 'any' only, no `targets`):
+  - `'step'` or absent: the next number;
+  - `'ring'`: single +1, double +2, treble +3;
+  - `'value'`: the number after what you scored (T3 = 9 → 10). Past 20 → the bull, or done without it.
+- `bulls?`: bull points to finish (ring 'any'); outer bull 1, bull 2; absent = 1 (one bull of either kind, as before). State `bullPoints`. With ring 'double' the bull stays one bull.
+- `atcJumps(config, target)` gives where a single, double or treble takes you (null = done; null overall without jumps), shown under the target.
+- `atcAim(target, ring, jump)` is null in the jump variants (you choose the ring), so those darts don't feed a wrong aim into your scatter; it is 'Bull' at the bull.
+- Bests: keys `atc:any:<jump>:bull<n>`; the normal keys are unchanged.
+- Web:
+  - Setup: Mode (Normal / Jump by ring / Jump by value); "What counts" only in Normal; a "Bulls to finish" stepper when the bull is on and any segment counts.
+  - Play: a jumps line and "Bulls: n of m".
+  - Fixed: a phase 9 rule (`.target [aria-label='Target']`) made the big target number small in Around the Clock and Bob's 27; it now only styles 121's label.
+- Specs: `tests/roadmap/phase-14-atc.test.ts` (7), `apps/web/test/phase-14-ui.test.tsx` (1).
 

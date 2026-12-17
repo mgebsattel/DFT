@@ -9,7 +9,7 @@ import { doublesReport } from '../analysis/doubles';
 import { scoring, scoringSummary, type ScoringConfig, type ScoringEvent } from '../training/scoring';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from '../training/one-twenty-one';
 import { bobs27, type Bobs27Config, type Bobs27Event } from '../training/bobs-27';
-import { aroundTheClock, type AroundTheClockConfig, type AroundTheClockEvent } from '../training/around-the-clock';
+import { aroundTheClock, atcBullsNeeded, type AroundTheClockConfig, type AroundTheClockEvent } from '../training/around-the-clock';
 import { x01Stats } from '../x01/stats';
 import type { X01Config } from '../x01/x01';
 
@@ -175,7 +175,11 @@ export function sessionMetrics(s: DatedSession): Metric[] {
     const st = replay(aroundTheClock, c, s.events as AroundTheClockEvent[]);
     // Full rounds only, like with like: a plan round on two doubles isn't comparable.
     if (!c.targets && aroundTheClock.isFinished(st)) {
-      out.push({ key: `atc:${c.ring}${c.includeBull ? ':bull' : ''}`, label: `Around the Clock (${ATC_NAME[c.ring]}${c.includeBull ? ', bull' : ''}): fewest darts`, value: st.darts, better: 'lower' });
+      const jump = c.ring === 'any' && c.jump && c.jump !== 'step' ? c.jump : null;
+      const bulls = c.includeBull ? atcBullsNeeded(c) : 0;
+      const key = `atc:${c.ring}${jump ? `:${jump}` : ''}${bulls ? `:bull${bulls > 1 ? bulls : ''}` : ''}`;
+      const what = [jump ? `jump by ${jump}` : ATC_NAME[c.ring], bulls === 1 ? 'bull' : bulls > 1 ? `${bulls} bulls` : null].filter(Boolean).join(', ');
+      out.push({ key, label: `Around the Clock (${what}): fewest darts`, value: st.darts, better: 'lower' });
     }
   } else if (s.modeId === 'x01') {
     const c = s.config as X01Config;

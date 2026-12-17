@@ -97,7 +97,7 @@ export function thrownDarts(s: StoredSession): ThrownDart[] {
     const cfg = s.config as AroundTheClockConfig;
     let state = aroundTheClock.init(cfg);
     for (const e of effectiveEvents(s.events as AroundTheClockEvent[])) {
-      if (e.type === 'dart' && state.target !== null) push(e, () => atcAim(state.target!, cfg.ring), state.darts % 3);
+      if (e.type === 'dart' && state.target !== null) push(e, () => atcAim(state.target!, cfg.ring, cfg.jump), state.darts % 3);
       state = aroundTheClock.apply(state, e);
     }
   } else if (s.modeId === bobs27.id) {

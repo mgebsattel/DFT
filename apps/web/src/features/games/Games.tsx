@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LEG_MAX_SCORE, SKILL_LEVELS, gaussianModel, hitRates, legSolver, throwModelFor, type ThrowModel } from '@dft/core';
 import {
-  CRICKET_NUMBERS, DEFAULT_X01_CONFIG, aroundTheClock, atcAim, bobs27, bobsAim, canEnterTotal, dartsIn, botDarts, effectiveEvents, x01Strategy, cricket, isBotTurn, targetLabel, x01,
+  CRICKET_NUMBERS, DEFAULT_X01_CONFIG, aroundTheClock, atcAim, atcBullsNeeded, atcJumps, bobs27, bobsAim, canEnterTotal, dartsIn, botDarts, effectiveEvents, x01Strategy, cricket, isBotTurn, targetLabel, x01,
   summariseChoices, x01Choices, type ChoiceSummary,
   type AroundTheClockConfig, type Bobs27Config, type CricketConfig, type X01Config, type X01Event, type X01Hint, type X01State,
 } from '@dft/modes';
@@ -157,19 +157,47 @@ function X01Setup() {
   );
 }
 
+const ATC_VARIANTS: [string, string][] = [['step', 'Normal'], ['ring', 'Jump by ring'], ['value', 'Jump by value']];
+const ATC_INTRO: Record<string, string> = {
+  step: 'Hit 1, 2, 3 … 20 in order',
+  ring: 'Hit the numbers in order; a double skips one number, a treble two (T3 → 6)',
+  value: 'Hit the numbers in order; you go on to the number after what you scored (T3 = 9 → 10, D10 = 20 → bull)',
+};
+
 function AtcSetup() {
   const repos = useRepos();
   const [cfg, setCfg] = useState<AroundTheClockConfig>(aroundTheClock.defaultConfig);
+  const [bulls, setBulls] = useState<number | null>(1);
+  const jump = cfg.jump ?? 'step';
+  const bullCount = cfg.includeBull && cfg.ring === 'any';
+  const error = bullCount && (bulls === null || !Number.isInteger(bulls) || bulls < 1 || bulls > 20) ? 'Bulls to finish: 1 to 20.' : null;
+  const start = () => {
+    const { jump: _j, bulls: _b, ...rest } = cfg;
+    const full: AroundTheClockConfig = { ...rest, ...(jump !== 'step' ? { jump } : {}), ...(bullCount && bulls! > 1 ? { bulls: bulls! } : {}) };
+    void startGame(repos, aroundTheClock, full);
+  };
   return (
     <div className="page setup">
       <h1>Around the Clock</h1>
-      <p className="muted">Hit 1, 2, 3 … 20 in order{cfg.includeBull ? ', then the bull' : ''}. Fewer darts is better.</p>
+      <p className="muted">{ATC_INTRO[jump]}{cfg.includeBull && jump === 'step' ? ', then the bull' : ''}. Fewer darts is better.</p>
       <fieldset>
-        <legend>What counts</legend>
-        <Segmented value={cfg.ring} options={[['any', 'Any segment'], ['double', 'Doubles only'], ['treble', 'Trebles only']]} onChange={(v) => setCfg({ ...cfg, ring: v as AroundTheClockConfig['ring'] })} />
+        <legend>Mode</legend>
+        <div className="atc-modes"><Segmented value={jump} options={ATC_VARIANTS} onChange={(v) => setCfg({ ...cfg, jump: v as NonNullable<AroundTheClockConfig['jump']>, ...(v !== 'step' ? { ring: 'any' as const } : {}) })} /></div>
+        {jump === 'step' && (
+          <div className="field"><span>What counts</span>
+            <Segmented value={cfg.ring} options={[['any', 'Any segment'], ['double', 'Doubles only'], ['treble', 'Trebles only']]} onChange={(v) => setCfg({ ...cfg, ring: v as AroundTheClockConfig['ring'] })} />
+          </div>
+        )}
         <label className="check"><input type="checkbox" checked={cfg.includeBull} onChange={(e) => setCfg({ ...cfg, includeBull: e.target.checked })} /> Finish on the bull</label>
+        {bullCount && (
+          <div className="field"><span>Bulls to finish</span>
+            <Stepper label="Bulls to finish" min={1} max={20} value={bulls} allowEmpty onChange={setBulls} invalid={!!error} />
+            <span className="muted small">Outer bull counts 1, bull 2{bulls === 1 ? ': one of either finishes' : ''}.</span>
+          </div>
+        )}
       </fieldset>
-      <button className="primary big" onClick={() => void startGame(repos, aroundTheClock, cfg)}>Start</button>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primary big" disabled={!!error} onClick={start}>Start</button>
     </div>
   );
 }
@@ -471,10 +499,11 @@ function AtcScreen({ id }: { id: string }) {
   if (session === undefined) return <Loading />;
   if (!session || !state) return <Missing />;
   const s = aroundTheClock.summary(state);
+  const jumps = state.target === null ? null : atcJumps(state.config, state.target);
   return (
     <div className="page drill game">
       <div className="drill-bar">
-        <span className="muted small">Around the Clock · {state.config.ring === 'any' ? 'any segment' : `${state.config.ring}s`}</span>
+        <span className="muted small">Around the Clock · {state.config.jump === 'ring' ? 'jump by ring' : state.config.jump === 'value' ? 'jump by value' : state.config.ring === 'any' ? 'any segment' : `${state.config.ring}s`}{(state.config.bulls ?? 1) > 1 && state.config.includeBull ? ` · ${state.config.bulls} bulls` : ''}</span>
         <span className="score-pill">{state.darts} darts · {state.hits} hit</span>
       </div>
       {state.target === null ? (
@@ -490,9 +519,19 @@ function AtcScreen({ id }: { id: string }) {
               {state.config.targets && <>{state.perTarget.length + 1} of {state.config.targets.length} · </>}
               {state.dartsOnTarget} dart{state.dartsOnTarget === 1 ? '' : 's'} on this one
             </div>
+            {state.target === 25 && atcBullsNeeded(state.config) > 1 && (
+              <div className="small" aria-label="Bulls">{state.bullPoints} of {atcBullsNeeded(state.config)} <span className="muted">(outer 1, bull 2)</span></div>
+            )}
+            {jumps && (
+              <div className="small atc-jumps" aria-label="Jumps">
+                {(['single', 'double', 'treble'] as const).map((r) => (
+                  <span key={r}>{r[0]!.toUpperCase() + r.slice(1)} → {jumps[r] === null ? 'done' : targetLabel(jumps[r]!, 'any')}</span>
+                ))}
+              </div>
+            )}
           </div>
           <DartInput
-            onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: atcAim(state.target!, state.config.ring), ...(at ? { at } : {}) })}
+            onDart={(hit, at) => { const aim = atcAim(state.target!, state.config.ring, state.config.jump); dispatch({ type: 'dart', hit, ...(aim ? { aim } : {}), ...(at ? { at } : {}) }); }}
             onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
           />
         </>
