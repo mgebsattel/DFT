@@ -3,7 +3,7 @@
  * Nothing is stored twice: replaying the sessions is the single source of truth.
  */
 import { replay } from '../game-mode';
-import { checkoutDrill, visitsPerFinish, type CheckoutDrillConfig, type DrillEvent, type RoundRecord } from './checkout-drill';
+import { checkoutDrill, roundCredit, visitsPerFinish, type CheckoutDrillConfig, type DrillEvent, type RoundRecord } from './checkout-drill';
 
 export interface DrillSessionData {
   readonly config: CheckoutDrillConfig;
@@ -15,6 +15,7 @@ interface Tally { attempts: number; successes: number }
 export interface FinishStat {
   readonly score: number;
   readonly attempts: number;
+  /** Checkouts plus quiz credit: a nearly-best route counts most of a success, so this can be fractional. */
   readonly successes: number;
   /** successes / attempts */
   readonly rate: number;
@@ -22,7 +23,6 @@ export interface FinishStat {
   readonly board: Tally;
 }
 
-const isSuccess = (r: RoundRecord) => r.outcome === 'correct' || r.outcome === 'checked-out';
 
 /** Every round played in these sessions (skipped rounds left out), with the session's config. */
 /**
@@ -44,7 +44,7 @@ export function finishStats(sessions: readonly DrillSessionData[]): Record<numbe
     const e = (acc[round.score] ??= { quiz: { attempts: 0, successes: 0 }, board: { attempts: 0, successes: 0 } });
     const t = config.style === 'quiz' ? e.quiz : e.board;
     t.attempts++;
-    if (isSuccess(round)) t.successes++;
+    t.successes += roundCredit(round);
   }
   const out: Record<number, FinishStat> = {};
   for (const [k, v] of Object.entries(acc)) {

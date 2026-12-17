@@ -62,7 +62,7 @@ describe('Phase 1 – trainer app', () => {
     await throwDart(user, 'T15');
     await throwDart(user, 'D18');
     await user.click(await screen.findByRole('button', { name: 'Check' }));
-    expect(await screen.findByText(/That works, but it's #/)).toBeInTheDocument();
+    expect(await screen.findByText(/That works: #\d+ of \d+ routes, \d+% as good/)).toBeInTheDocument();
     expect(screen.getByText(/D12 survives 2 misses/)).toBeInTheDocument();
   });
 
@@ -152,6 +152,21 @@ describe('Phase 1 – trainer app', () => {
     expect(rounds).toHaveValue(10);
     await user.click(screen.getByRole('button', { name: 'Number of rounds: one less' }));
     expect(rounds).toHaveValue(9);
+  });
+
+  it('quiz: shows what is left while you pick, partial credit for a close route, and the decision tree', async () => {
+    const { user } = setup();
+    await startSpecificDrill(user, 82, 'quiz');
+    await throwDart(user, 'T20');
+    expect(screen.getByLabelText('Remaining')).toHaveTextContent('22 left · 2 darts in hand');
+    await throwDart(user, 'D11');
+    expect(screen.getByLabelText('Remaining')).toHaveTextContent('Checked out');
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText(/That works: #\d+ of \d+ routes, \d+% as good/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'If I miss?' }));
+    const tree = await screen.findByRole('region', { name: 'Decision tree' });
+    // Opens on the route you named.
+    expect(within(tree).getByRole('radio', { name: 'T20 D11' })).toHaveAttribute('aria-checked', 'true');
   });
 });
 

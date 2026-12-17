@@ -391,6 +391,13 @@ P(checkout this visit) with re-planning after each dart. It can be brought forwa
 - `npm run progress`'s route-quality line still measures the Standard engine.
 - Limitations: circular scatter (real players scatter more vertically), no aim bias, one σ for every target.
 
+### Later additions to the checkout trainer (2026-12-17)
+
+- **Partial credit (quiz).** `routeCredit(verdict)` in core: 1 for the recommendation (or a tie), 0 if it doesn't check out, in between by how close the route comes. With a throw model: value ÷ best value; otherwise `1 − gap / CREDIT_SCALE` (5 = two extra darts at standard weights). Stored as `RoundRecord.credit`; `roundCredit(r)` feeds `summary().successRate` (quiz) and `finishStats` (weakest first), so `FinishStat.successes` can be fractional. `successes` in the session summary still counts best routes only.
+- **Set-up bull.** `SETUP_ON_BULL_FACTOR = 0.7` in the target-size rule: the bull as a set-up dart counts as harder than the bull to finish on (only the 50 sets up the double). Changes one chart score, 82 → T14 D20 (both routes are on the chart); agreement unchanged at 93.8%. A general "set-up darts count more" weight was tried and rejected: agreement fell to 90% and routes started finishing on the bull.
+- **In the trainer:** a running "N left · k darts in hand" under the quiz answer; "If I miss?" opens the decision tree in the feedback (on your own route) and at the board (for the score you're on).
+- **App updates:** the service worker is registered in `main.tsx` (`virtual:pwa-register`, `injectRegister: false`), which reloads the page once a new version is active. The Strategy page shows the build (`VITE_APP_VERSION`: commit · date). Icon files carry a version (`-v2`); bump it when the logo changes.
+
 ### Later addition: decision tree (2026-12-17)
 
 `decisionTree(remaining, dartsLeft, route, options, model)` in `packages/core/src/strategy/tree.ts`: dart by dart,

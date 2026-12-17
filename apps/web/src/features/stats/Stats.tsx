@@ -12,6 +12,9 @@ import { GamesDashboard } from './GamesDashboard';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+/** Successes can be fractional (quiz credit for close routes): one decimal only when needed. */
+const points = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
 export function Stats() {
   const repos = useRepos();
   const sessions = useDrillSessions();
@@ -56,7 +59,7 @@ export function Stats() {
       <InsightsLink />
       <GamesDashboard />
       <h1>Your finishes</h1>
-      <p className="muted">{played.length} different finishes · {total.ok}/{total.a} right ({pct(total.ok / total.a)})</p>
+      <p className="muted">{played.length} different finishes · {points(total.ok)}/{total.a} right ({pct(total.ok / total.a)})</p>
 
       <section aria-label="Weakest finishes">
         <h2>Weakest finishes</h2>
@@ -64,7 +67,7 @@ export function Stats() {
           {weakest.map((s) => (
             <li key={s.score}>
               <a href={`#/explore/${s.score}`} className="weak-score">{s.score}</a>
-              <span className="weak-rate">{s.successes}/{s.attempts}</span>
+              <span className="weak-rate">{points(s.successes)}/{s.attempts}</span>
               <span className="meter wide"><span style={{ width: pct(s.rate) }} /></span>
               <RouteChips route={bestRoute(s.score, 3, opts)?.map(label) ?? null} size="sm" />
             </li>
@@ -109,7 +112,7 @@ export function Stats() {
                 href={bogey ? undefined : `#/explore/${n}`}
                 className={`heat-cell ${bogey ? 'bogey' : ''} ${s ? '' : 'unplayed'}`}
                 style={hue !== null ? { background: `hsl(${hue} 45% 32%)` } : undefined}
-                title={s ? `${n}: ${s.successes}/${s.attempts}` : bogey ? `${n}: no checkout` : `${n}: not played`}
+                title={s ? `${n}: ${points(s.successes)}/${s.attempts}` : bogey ? `${n}: no checkout` : `${n}: not played`}
               >
                 {n}
               </a>

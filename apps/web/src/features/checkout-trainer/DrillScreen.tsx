@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { bestRoute, canFinish, explain, judgeRoute, label, parseSegments } from '@dft/core';
+import { applyDart, bestRoute, canFinish, explain, judgeRoute, label, parseSegment, parseSegments, type OutRule } from '@dft/core';
 import {
   checkoutDrill, visitsPerFinish, replay, strategyOptions, type CheckoutDrillConfig, type CheckoutDrillState, type DrillEvent, type RoundRecord,
 } from '@dft/modes';
@@ -12,6 +12,7 @@ import { SessionThrows } from '../../components/ThrowReport';
 import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 import { describeConfig } from './describe';
+import { DecisionTree } from '../explore/DecisionTree';
 
 type DrillSession = SessionRecord<CheckoutDrillConfig, DrillEvent>;
 
@@ -80,6 +81,21 @@ export function DrillScreen({ id }: { id: string }) {
   );
 }
 
+/** What the darts picked so far leave: "40 left · 2 darts", "Checked out", "Bust". */
+function draftLeft(score: number, draft: readonly string[], darts: number, outRule: OutRule): string {
+  let left = score;
+  for (let i = 0; i < draft.length; i++) {
+    const seg = parseSegment(draft[i]!);
+    if (!seg) return '';
+    const r = applyDart(left, seg, outRule);
+    if (r.kind === 'bust') return `Bust after dart ${i + 1}`;
+    if (r.kind === 'finished') return i === draft.length - 1 ? 'Checked out' : `Checked out after dart ${i + 1}: remove the rest`;
+    left = r.remaining;
+  }
+  const inHand = darts - draft.length;
+  return `${left} left · ${inHand} dart${inHand === 1 ? '' : 's'} in hand`;
+}
+
 function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; draft: string[]; setDraft(d: string[]): void; dispatch(e: DrillEvent): void; why: boolean; setWhy(v: boolean): void }) {
     const cur = p.state.current!;
     const full = p.draft.length >= p.cfg.dartsPerVisit;
@@ -96,6 +112,7 @@ function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; dra
         <div className="draft">
           <RouteChips route={p.draft} size="lg" placeholder="Tap your darts below" />
         </div>
+        {p.draft.length > 0 && <p className="draft-left" role="status" aria-label="Remaining">{draftLeft(cur.score, p.draft, p.cfg.dartsPerVisit, p.cfg.outRule)}</p>}
         <div className="row actions">
           <button className="primary" disabled={p.draft.length === 0} onClick={submit}>Check</button>
           <button disabled={p.draft.length === 0} onClick={() => p.setDraft(p.draft.slice(0, -1))}>Remove last</button>
@@ -109,7 +126,8 @@ function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; dra
 function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; showPlan: boolean; setShowPlan(v: boolean): void; dispatch(e: DrillEvent): void; why: boolean; setWhy(v: boolean): void }) {
     const cur = p.state.current!;
     const plan = checkoutDrill.plan(p.state);
-    const explanation = p.why ? checkoutDrill.explainCurrent(p.state) : null;
+    const [tree, setTree] = useState(false);
+    const explanation = p.why || tree ? checkoutDrill.explainCurrent(p.state) : null;
     return (
       <>
         <div className="target">
@@ -134,8 +152,12 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
           )}
           <button className="ghost small" onClick={() => p.setShowPlan(!p.showPlan)}>{p.showPlan ? 'Hide' : 'Show'}</button>
           <button className="ghost small" onClick={() => p.setWhy(!p.why)} aria-expanded={p.why}>Why?</button>
+          <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
         </div>
-        {explanation && <RouteExplainer explanation={explanation} />}
+        {p.why && explanation && <RouteExplainer explanation={explanation} />}
+        {tree && explanation && (
+          <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(p.cfg)} explanation={explanation} />
+        )}
         <DartInput onDart={(hit, at) => p.dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
       </>
     );
@@ -143,6 +165,7 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
 
 function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; config: CheckoutDrillConfig; onNext(): void; onUndo(): void }) {
   const [why, setWhy] = useState(false);
+  const [tree, setTree] = useState(false);
   const opts = strategyOptions(config);
   // Above 170 (6- and 9-dart finishes) there is no one-visit route to explain.
   const e = useMemo(() => (canFinish(round.score, config.dartsPerVisit, config.outRule) ? explain(round.score, config.dartsPerVisit, opts) : null), [round.score, config.dartsPerVisit, opts.outRule, opts.profile]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -155,10 +178,12 @@ function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; confi
   }, [round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const good = round.outcome === 'correct' || round.outcome === 'checked-out';
+  /** A working route nearly as good as the best: not a miss. */
+  const close = round.outcome === 'legal' && (round.credit ?? 0) >= 0.8;
   let title: string;
   switch (round.outcome) {
     case 'correct': title = 'Spot on: that\'s the recommended route'; break;
-    case 'legal': title = `That works, but it's #${round.rank} of ${e?.routeCount ?? '?'} routes`; break;
+    case 'legal': title = `That works: #${round.rank} of ${e?.routeCount ?? '?'} routes, ${Math.round((round.credit ?? 0) * 100)}% as good`; break;
     case 'illegal': title = `That doesn't check out ${round.score}`; break;
     case 'checked-out': title = `Checked out in ${round.thrown.length} dart${round.thrown.length === 1 ? '' : 's'}${visitsText}`; break;
     case 'bust': title = multi ? `Bust in the last visit` : 'Bust'; break;
@@ -167,7 +192,7 @@ function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; confi
   }
   const reasons = verdict?.reasons.length ? verdict.reasons : round.outcome === 'correct' && e ? e.reasons : [];
   return (
-    <section className={`feedback ${good ? 'good' : round.outcome === 'skipped' ? 'neutral' : 'bad'}`} aria-live="polite">
+    <section className={`feedback ${good ? 'good' : close ? 'close' : round.outcome === 'skipped' ? 'neutral' : 'bad'}`} aria-live="polite">
       <div className="eyebrow">Finish {round.score}</div>
       <h2>{title}</h2>
       {(round.answer || round.thrown.length > 0) && (
@@ -188,9 +213,11 @@ function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; confi
       <div className="row actions">
         <button className="primary" onClick={onNext} autoFocus>Next</button>
         {e && <button onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>}
+        {e && <button onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>}
         <button className="ghost" onClick={onUndo}>Undo</button>
       </div>
       {why && e && <RouteExplainer explanation={e} />}
+      {tree && e && <DecisionTree score={round.score} darts={config.dartsPerVisit} opts={opts} explanation={e} initial={verdict?.legal ? verdict.scored!.route : null} />}
     </section>
   );
 }
@@ -203,7 +230,7 @@ function Summary({ state }: { state: CheckoutDrillState }) {
       <h2>Session done</h2>
       <div className="stats">
         <div><strong>{s.successes}/{s.rounds}</strong><span>{state.config.style === 'quiz' ? 'best route' : 'checked out'}</span></div>
-        <div><strong>{s.successRate === null ? '–' : `${Math.round(s.successRate * 100)}%`}</strong><span>success</span></div>
+        <div><strong>{s.successRate === null ? '–' : `${Math.round(s.successRate * 100)}%`}</strong><span>{state.config.style === 'quiz' ? 'score (close routes count partly)' : 'success'}</span></div>
         {s.averageDarts !== null && <div><strong>{s.averageDarts.toFixed(1)}</strong><span>darts per checkout</span></div>}
       </div>
       {missed.length > 0 && (

@@ -1,7 +1,7 @@
 import {
   throwModelFor, type ThrowSpec,
   STANDARD_PROFILE, bestRoute, customProfile, explain, finishPool, judgeRoute, label, parseSegment,
-  LEG_MAX_SCORE, adviseLeg, adviseSetup, applyDart, canFinish, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
+  LEG_MAX_SCORE, adviseLeg, adviseSetup, applyDart, canFinish, routeCredit, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
 } from '@dft/core';
 import type { GameMode, ModeSummary } from '../game-mode';
 import { nextRandom } from '../rng';
@@ -69,10 +69,18 @@ export interface RoundRecord {
   readonly recommended: readonly string[] | null;
   /** Quiz only: rank of the named route among all legal routes (1 = recommended). */
   readonly rank: number | null;
+  /** Quiz: how good the named route is, 0–1 (1 = the recommendation, 0 = doesn't check out); see routeCredit. */
+  readonly credit?: number;
   /** Board only: what was left when the visit ended without a checkout. */
   readonly leave: number | null;
   /** Board, multi-visit finishes: visits used (1 when absent). */
   readonly visits?: number;
+}
+
+/** A round's share of a point: board = checked out or not; quiz = the named route's credit. */
+export function roundCredit(r: RoundRecord): number {
+  if (r.outcome === 'checked-out' || r.outcome === 'correct') return 1;
+  return r.outcome === 'legal' ? r.credit ?? 0 : 0;
 }
 
 export interface CurrentRound {
@@ -199,7 +207,7 @@ export const checkoutDrill: CheckoutDrill = {
         }
         const v = judgeRoute(route as Segment[], cur.score, cfg.dartsPerVisit, opts);
         const outcome: RoundOutcome = !v.legal ? 'illegal' : v.isRecommended ? 'correct' : 'legal';
-        return finishRound(state, { score: cur.score, outcome, thrown: [], answer: [...event.route], recommended, rank: v.rank, leave: null });
+        return finishRound(state, { score: cur.score, outcome, thrown: [], answer: [...event.route], recommended, rank: v.rank, credit: routeCredit(v), leave: null });
       }
 
       case 'dart': {
@@ -241,17 +249,20 @@ export const checkoutDrill: CheckoutDrill = {
     const played = state.history.filter((r) => r.outcome !== 'skipped');
     const success = (r: RoundRecord) => r.outcome === 'checked-out' || r.outcome === 'correct';
     const successes = played.filter(success).length;
+    // Quiz rate: a nearly-as-good route earns most of the point (roundCredit), not nothing.
+    const points = played.reduce((s, r) => s + roundCredit(r), 0);
     const checkouts = played.filter((r) => r.outcome === 'checked-out');
     const byScore: Record<number, { attempts: number; successes: number }> = {};
     for (const r of played) {
       const e = (byScore[r.score] ??= { attempts: 0, successes: 0 });
       e.attempts++;
-      if (success(r)) e.successes++;
+      e.successes += roundCredit(r);
     }
     return {
       rounds: played.length,
       successes,
-      successRate: played.length ? successes / played.length : null,
+      successRate: played.length ? points / played.length : null,
+      points,
       averageDarts: checkouts.length ? checkouts.reduce((s, r) => s + r.thrown.length, 0) / checkouts.length : null,
       byScore,
     };

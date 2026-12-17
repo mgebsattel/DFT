@@ -132,6 +132,27 @@ export function judgeRoute(route: Route, remaining: number, dartsLeft = 3, o: St
   return { legal: true, rank, isRecommended, scored, recommended, reasons, routeCount: ranked.length };
 }
 
+/**
+ * Weighted-score gap that costs all credit: two extra darts at the standard weights (fewest darts 5 × ½ each).
+ * A route that needs one dart more than the best keeps about half; a slightly worse double, nearly all.
+ */
+export const CREDIT_SCALE = 5;
+
+/**
+ * How good a named route is, 0–1: 1 for the recommendation (or one just as good), 0 for one that doesn't
+ * check out, in between by how close it comes. With a throw model: its value relative to the best route
+ * (the chance to finish, plus a little for the next visit); otherwise by the weighted-score gap.
+ */
+export function routeCredit(v: RouteVerdict): number {
+  if (!v.legal || !v.scored || !v.recommended) return 0;
+  if (v.isRecommended) return 1;
+  const best = v.recommended.pValue, mine = v.scored.pValue;
+  const raw = best !== undefined && mine !== undefined
+    ? (best > 0 ? mine / best : 1)
+    : 1 - (v.recommended.total - v.scored.total) / CREDIT_SCALE;
+  return Math.round(Math.max(0, Math.min(1, raw)) * 100) / 100;
+}
+
 /** Throw one dart during a visit and get the new situation, re-planned. */
 export interface DartStep {
   readonly thrown: Segment;

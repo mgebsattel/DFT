@@ -1,6 +1,6 @@
 /** Phase 1 – checkout trainer MVP: drill logic, sessions and history (UI specs live in apps/web/test). */
 import { describe, expect, it } from 'vitest';
-import { finishPool, finishableWithin } from '@dft/core';
+import { bestRoute, finishPool, finishableWithin, formatRoute, judgeRoute, parseSegments, routeCredit } from '@dft/core';
 import { checkoutDrill, finishStats, MODE_REGISTRY, replay, visitsPerFinish, type CheckoutDrillConfig, type DrillEvent } from '@dft/modes';
 import { MemorySessionRepository } from '@dft/storage';
 
@@ -120,3 +120,36 @@ describe('Phase 1 – later additions: 6- and 9-dart finishes, any number of rou
   });
 });
 
+describe('Phase 1 – later additions: partial credit, set-up darts', () => {
+  const credit = (score: number, route: string) => routeCredit(judgeRoute(parseSegments(route)!, score, 3));
+
+  it('a nearly-as-good route earns most of the point, a bad one little, an impossible one nothing', () => {
+    expect(credit(100, 'T20 D20')).toBe(1);
+    expect(credit(82, 'T20 D11')).toBeGreaterThan(0.75); // a worse double, same darts
+    expect(credit(40, 'S20 D10')).toBeGreaterThan(0.3); // one dart more than D20
+    expect(credit(40, 'S20 D10')).toBeLessThan(0.6);
+    expect(credit(40, 'S10 S10 D10')).toBeLessThan(credit(40, 'S20 D10'));
+    expect(routeCredit(judgeRoute(parseSegments('T20 D10')!, 40, 3))).toBe(0); // doesn't check out 40
+  });
+
+  it('the quiz success rate counts that credit (second best is not 0%)', () => {
+    let s = checkoutDrill.init({ ...base, style: 'quiz', source: { kind: 'fixed', score: 82 }, rounds: 2 });
+    const best = formatRoute(bestRoute(82, 3)!).split(' ');
+    s = checkoutDrill.apply(s, { type: 'answer', route: best });
+    s = checkoutDrill.apply(s, { type: 'answer', route: ['T20', 'D11'] });
+    expect(s.history[1]!.outcome).toBe('legal');
+    expect(s.history[1]!.credit).toBeGreaterThan(0.75);
+    const sum = checkoutDrill.summary(s);
+    expect(sum.successes).toBe(1); // best route named once
+    expect(sum.successRate).toBeGreaterThan(0.85);
+    // Finish stats (weakest first) use the same credit.
+    expect(finishStats([{ config: s.config, events: [{ type: 'answer', route: best }, { type: 'answer', route: ['T20', 'D11'] }] as DrillEvent[] }])[82]!.successes).toBeCloseTo(1 + s.history[1]!.credit!, 5);
+  });
+
+  it('the bull is a poor set-up dart: 82 goes T14 D20, not Bull D16', () => {
+    expect(formatRoute(bestRoute(82, 3)!)).toBe('T14 D20');
+    // Finishing on the bull is unaffected.
+    expect(formatRoute(bestRoute(50, 1)!)).toBe('Bull');
+    expect(formatRoute(bestRoute(100, 3)!)).toBe('T20 D20');
+  });
+});

@@ -29,7 +29,7 @@ function setup() {
 describe('Phase 2 – personalisation in the app', () => {
   it('shows success per finish and the weakest finishes', async () => {
     const { repos } = setup();
-    await seed(repos, 61, ['25 D18', '25 D18', 'T15 D8']);
+    await seed(repos, 61, ['S20 D20', 'S20 D20', 'T15 D8']); // S20 D20 doesn't check out 61
     await seed(repos, 62, ['T10 D16', 'T10 D16']);
     await go('stats');
     const weakest = await screen.findByRole('region', { name: 'Weakest finishes' });
@@ -41,7 +41,7 @@ describe('Phase 2 – personalisation in the app', () => {
 
   it('starts a weakest-first drill from the stats screen', async () => {
     const { user, repos } = setup();
-    await seed(repos, 61, ['25 D18', '25 D18']);
+    await seed(repos, 61, ['S20 D20', 'S20 D20']);
     await go('stats');
     await user.click(await screen.findByRole('button', { name: /Train weakest finishes/ }));
     expect(await screen.findByText(/Weakest first/)).toBeInTheDocument();

@@ -16,7 +16,7 @@ const answers = (...routes: string[]): DrillEvent[] => routes.map((r) => ({ type
 describe('Phase 2 – personalisation', () => {
   it('tracks success rate per finish across sessions', () => {
     const stats = finishStats([
-      session(quiz(81), answers('T19 D12', 'T15 D18')),
+      session(quiz(81), answers('T19 D12', 'S20 D20')), // second answer doesn't check out 81
       session(quiz(81), answers('T19 D12')),
       session({ ...quiz(40), style: 'board' }, [{ type: 'dart', hit: 'D20' }]),
     ]);
@@ -28,7 +28,7 @@ describe('Phase 2 – personalisation', () => {
 
   it('picks weak finishes more often ("weakest first" selection)', () => {
     const stats = finishStats([
-      session(quiz(61), answers('25 D18', '25 D18', '25 D18', '25 D18')), // always wrong
+      session(quiz(61), answers('S20 D20', 'S20 D20', 'S20 D20', 'S20 D20')), // never checks out 61 (a working second-best route would earn partial credit)
       session(quiz(62), answers('T10 D16', 'T10 D16', 'T10 D16', 'T10 D16')), // always right
     ]);
     expect(weakestFinishes(stats, { min: 61, max: 62 })[0]!.score).toBe(61);
@@ -42,7 +42,7 @@ describe('Phase 2 – personalisation', () => {
   });
 
   it('weak finishes still dominate a full 2–170 drill, where almost everything is unplayed', () => {
-    const stats = finishStats([session(quiz(61), answers('25 D18', '25 D18', '25 D18'))]);
+    const stats = finishStats([session(quiz(61), answers('S20 D20', 'S20 D20', 'S20 D20'))]);
     const pool = finishPool({ min: 2, max: 170 });
     let s = checkoutDrill.init({ ...DEFAULT_DRILL_CONFIG, rounds: 400, source: { kind: 'weighted', min: 2, max: 170, excludeBogeys: true, weights: weaknessWeights(stats, pool) } });
     let weak = 0;
@@ -54,7 +54,7 @@ describe('Phase 2 – personalisation', () => {
 
   it('can drill only the weakest finishes', () => {
     const stats = finishStats([
-      session(quiz(61), answers('25 D18', '25 D18')),
+      session(quiz(61), answers('S20 D20', 'S20 D20')),
       session(quiz(62), answers('T10 D16')),
     ]);
     const weights = weakestOnlyWeights(stats, finishPool({ min: 2, max: 170 }), 1);

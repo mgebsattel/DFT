@@ -12,7 +12,8 @@ const pct = (p: number) => (p >= 0.995 ? '100%' : p < 0.005 && p > 0 ? '<1%' : `
  * Decision tree for a route: dart by dart, where your darts are likely to land (your scatter), what that leaves,
  * and what to do with the darts still in hand. Hits on the route follow it; after a miss, your strategy's route.
  */
-export function DecisionTree({ score, darts, opts, explanation }: { score: number; darts: number; opts: StrategyOptions; explanation: Explanation | null }) {
+/** `initial`: open on this route (e.g. your quiz answer); it joins the choices if it isn't among them. */
+export function DecisionTree({ score, darts, opts, explanation, initial }: { score: number; darts: number; opts: StrategyOptions; explanation: Explanation | null; initial?: Route | null }) {
   const [settings] = useSettings();
   const model = useMemo(
     () => (settings ? throwModelFor({ throwSigma: settings.throwSigma, ...(settings.throwSpec ? { throwSpec: settings.throwSpec } : {}) }) ?? gaussianModel(settings.throwSigma) : null),
@@ -20,14 +21,15 @@ export function DecisionTree({ score, darts, opts, explanation }: { score: numbe
   );
   const choices = useMemo(() => {
     if (!explanation?.recommended) return [];
-    return [explanation.recommended, ...explanation.alternatives].slice(0, 5).map((r) => r.route);
-  }, [explanation]);
+    const top = [explanation.recommended, ...explanation.alternatives].slice(0, 5).map((r) => r.route);
+    return initial && !top.some((r) => formatRoute(r) === formatRoute(initial)) ? [...top.slice(0, 4), initial] : top;
+  }, [explanation, initial]);
   const [route, setRoute] = useState<Route | null>(null);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
   // A new score or number of darts starts from the recommended route again.
   useEffect(() => { setRoute(null); setError(null); }, [score, darts, opts.outRule]);
-  const chosen = route ?? choices[0] ?? null;
+  const chosen = route ?? initial ?? choices[0] ?? null;
   const key = chosen ? formatRoute(chosen) : '';
   const profileKey = `${JSON.stringify(opts.profile)}|${opts.throwModel?.id ?? ''}|${model?.id ?? ''}`;
   const tree = useMemo(() => (model && chosen ? decisionTree(score, darts, chosen, opts, model) : null), [score, darts, key, profileKey]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -406,3 +406,5 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
   .stepper input[type='number'] { width: 3.6rem; }
   .stepper.wide input[type='number'] { width: 4.4rem; }
 }
+.feedback.close { border-color: var(--gold); }
+.draft-left { text-align: center; margin: 0.1rem 0 0.4rem; color: var(--cream); font-variant-numeric: tabular-nums; }

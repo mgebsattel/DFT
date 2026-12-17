@@ -144,6 +144,13 @@ export const TARGET_EASE: Readonly<Record<Segment['ring'], number>> = Object.fre
 /** Setup darts aimed at a double sit on the edge of the board: half the misses score nothing. */
 export const SETUP_ON_DOUBLE_FACTOR = 0.5;
 
+/**
+ * The bull as a set-up dart: only the 50 sets up the planned double, and a miss lands in the 25 or any
+ * single around it, so the one-dart finish is gone. Counts it a bit harder than a bull to finish on.
+ * Changes one chart score (82: T14 D20 over Bull D16, both on the chart); see the route-quality suite.
+ */
+export const SETUP_ON_BULL_FACTOR = 0.7;
+
 const RING_WORD: Record<Segment['ring'], string> = { S: 'single', D: 'double', T: 'treble', SB: '25', DB: 'bull', MISS: 'miss' };
 const ringWords = (r: Route): string => r.map((s) => RING_WORD[s.ring]).join(' + ');
 
@@ -158,7 +165,7 @@ export const targetSize: Evaluator<SizeEvidence> = {
   evaluate(route) {
     // Plain hit difficulty only; what a miss costs is the miss-tolerance criterion's job.
     const ease = route.map((s, i) =>
-      TARGET_EASE[s.ring] * (s.ring === 'D' && i < route.length - 1 ? SETUP_ON_DOUBLE_FACTOR : 1),
+      TARGET_EASE[s.ring] * (i < route.length - 1 ? (s.ring === 'D' ? SETUP_ON_DOUBLE_FACTOR : s.ring === 'DB' ? SETUP_ON_BULL_FACTOR : 1) : 1),
     );
     // Count "hard hits": a double or treble counts 1, a single ~0, the bull ~1.5 (log scale of
     // the hit chance). Every dart has to hit, so they add up. One hard hit (any double finish) = 1,

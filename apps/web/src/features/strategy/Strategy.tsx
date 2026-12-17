@@ -216,6 +216,7 @@ export function Strategy() {
         <button className="primary" onClick={() => void onSave()}>Save</button>
         {saved && <span className="muted" role="status">Saved</span>}
       </div>
+      <p className="muted small app-version">Version {import.meta.env.VITE_APP_VERSION ?? 'dev'}</p>
     </div>
   );
 }
