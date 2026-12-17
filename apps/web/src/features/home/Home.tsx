@@ -1,9 +1,11 @@
 import { ModeGrid } from '../../components/ModeGrid';
 import { navigate } from '../../app/router';
+import { BackupReminder } from '../../components/Backup';
 
 export function Home() {
   return (
     <div className="page home">
+      <BackupReminder />
       <section className="hero">
         <h1>Finish more legs.</h1>
         <p className="muted">Drill checkouts, learn the best route for every score, and see <em>why</em> it beats the alternatives.</p>

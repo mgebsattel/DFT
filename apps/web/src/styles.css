@@ -419,3 +419,10 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .ladder li a { font-weight: 700; min-width: 2.6rem; font-variant-numeric: tabular-nums; }
 .ladder li.miss a { color: #ff8a80; }
 .field > .segmented { align-self: flex-start; }
+
+/* Phase 10: backup */
+.backup-reminder { border-color: var(--gold); margin: 0.6rem 0 0.8rem; }
+.backup-reminder p { margin: 0 0 0.6rem; }
+.backup { margin-bottom: 1.2rem; }
+.backup h2 { margin-top: 0; }
+.field.inline { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 0; }

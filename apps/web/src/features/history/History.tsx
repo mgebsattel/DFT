@@ -1,3 +1,4 @@
+import { BackupSection } from '../../components/Backup';
 import { useEffect, useState } from 'react';
 import type { CheckoutDrillConfig, CheckoutDrillSummary } from '@dft/modes';
 import type { SessionRecord } from '@dft/storage';
@@ -50,6 +51,7 @@ export function History() {
   return (
     <div className="page history">
       <h1>History</h1>
+      <BackupSection />
       <Transfer onImported={load} />
       {rows.length === 0 ? (
         <div className="empty">
@@ -101,7 +103,9 @@ function Transfer({ onImported }: { onImported(): void }) {
     try {
       // Merge against every profile's sessions (a scoped view would miss other profiles' copies), keep each
       // session's owner (no owner = the first profile, as for data from before profiles); settings go to this profile.
-      const r = await importBundle({ ...all, settings: repos.settings }, JSON.parse(await file.text()), { settings: replaceSettings });
+      const bundle = JSON.parse(await file.text());
+      // A full backup names every profile's settings itself; older exports' settings go to this profile.
+      const r = await importBundle(bundle?.profileSettings ? all : { ...all, settings: repos.settings }, bundle, { settings: replaceSettings });
       setMsg(`Imported: ${r.added} added, ${r.updated} updated, ${r.kept} already up to date${r.profiles ? `; ${r.profiles} new profile${r.profiles === 1 ? '' : 's'}` : ''}${r.settings ? '; settings replaced' : ''}.`);
       onImported();
     } catch (e) {

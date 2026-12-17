@@ -278,6 +278,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **7 – Profiles & insights** ✅ | Several players per device (own sessions, settings, stats), X01 games between profiles count for each, insights: hit rates against your scatter, what choices cost, scoring vs finishing, finishing by range, misses, warm-up, pressure, weekly trend, practice suggestions |
 | **8 – Where your darts land** ✅ | Board input in every game (aim stored per dart), Bob's 27 dart by dart, X01 visit totals, throw analysis (distance to aim, drift, grouping, across/along the ring, by dart, by target), dots and heat map after every game and in Insights |
 | **9 – 121 checkout ladder** ✅ | Finish the target within 9 darts (or 3/6) and it goes up by one; a miss drops back (last checkout, same target, or start). Planned dart by dart, "If I miss?" tree, ladder summary, throw analysis |
+| **10 – Automatic backup** ✅ | Backup reminder (home and Play page), one-tap backup through the share sheet (iPhone: Save to Files / iCloud Drive) or a download, every profile's settings in the file, persistent storage request |
 
 ## 13. Key design decisions (summary)
 
@@ -570,4 +571,14 @@ questions: `docs/PHASE-8-PLAN.md`.
 - Summary: `highest` checkout (your ceiling), successes/rounds, `dartsPerCheckout`. History shows "up to N". `thrownDarts` includes 121, so its darts feed calibration and the throw analysis.
 - Specs: `tests/roadmap/phase-9-121.test.ts` (8), `apps/web/test/phase-9-ui.test.tsx` (1).
 - Not yet: 121 in Insights (ceiling trend over time), visit-total entry.
+
+## 25. Phase 10 status (2026-12-17)
+
+**Automatic backup.** A web app can't write files on its own, so "automatic" means a reminder plus a one-tap save.
+
+- `packages/storage/src/backup.ts`: `BackupPrefs {lastAt, everyDays (0 = off, default 7), snoozeUntil}`; `backupDue(prefs, sessions, now)`: due when something changed since the last backup and the interval has passed; before the first backup once there are 3 sessions or the oldest is a day old; "Later" snoozes a day. `createBackup(repos)` = export of every profile with sessions and settings, plus `profileSettings` (each profile's settings by id). `backupFileName(now)` = `dft-backup-YYYY-MM-DD.json`. `settingsOf(repos, id)`: the first profile's settings are `repos.settings`, the others' `profiles.settingsFor(id)`.
+- `importBundle` with `profileSettings`: new profiles always get their settings back; existing ones only with "replace my settings". The History import passes the unscoped repositories for such files.
+- Web: `app/backup.ts` keeps the prefs in localStorage (device, not profile). `useBackup()` prepares the file ahead, so the tap can call `navigator.share({files})` at once (Safari needs the tap); a closed share sheet is not a backup; no file sharing or not allowed → download. `protectStorage()` asks for persistent storage at start. `components/Backup.tsx`: `BackupReminder` (home and Play) and `BackupSection` (History: last backup, Back up now, Remind me).
+- Specs: `tests/roadmap/phase-10-backup.test.ts` (5), `apps/web/test/phase-10-ui.test.tsx` (4).
+- Not yet: sync between devices (phase 5's todo).
 
