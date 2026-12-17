@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Insights as InsightsData, LegShape, PressureSide } from '@dft/modes';
-import { runInsights } from './run';
+import { insightSessions, runInsights } from './run';
 import { ThrowReport } from '../../components/ThrowReport';
 import { ChoiceSummaryView } from '../../components/ChoiceSummary';
 import { useSettings } from '../../app/profile';
@@ -22,7 +22,7 @@ export function Insights() {
     if (!settings) return;
     let live = true;
     void repos.sessions.list()
-      .then((rows) => runInsights(rows.map((r) => ({ id: r.id, modeId: r.modeId, config: r.config, events: r.events, createdAt: r.createdAt, seat: r.seat ?? 0 })), { sigma: settings.throwSigma, spec: settings.throwSpec }))
+      .then((rows) => runInsights(insightSessions(rows), { sigma: settings.throwSigma, spec: settings.throwSpec }))
       .then((d) => { if (live) setData(d); });
     return () => { live = false; };
   }, [repos, settings]);

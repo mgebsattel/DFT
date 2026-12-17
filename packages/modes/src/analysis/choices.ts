@@ -4,6 +4,7 @@
  * Only darts with a stored aim count (the suggestion you kept, or an aim you set yourself); computer darts and
  * visits entered as a total have no aim.
  */
+import { cachedForSession } from '../session-cache';
 import { LEG_MAX_SCORE, canFinish, label, legSolver, parseSegment, type ThrowModel } from '@dft/core';
 import { effectiveEvents } from '../game-mode';
 import type { StoredSession } from '../calibration';
@@ -29,7 +30,12 @@ export interface AimChoice {
 /** Below this an aim counts as the best one (rounding in the leg engine). */
 const SAME = 0.005;
 
-export function x01Choices(s: StoredSession, model: ThrowModel): AimChoice[] {
+/** Cached per session and throw model (phase 18). */
+export function x01Choices(s: StoredSession, model: ThrowModel): readonly AimChoice[] {
+  return cachedForSession(s, `choices:${model.id}`, () => x01ChoicesOf(s, model));
+}
+
+function x01ChoicesOf(s: StoredSession, model: ThrowModel): AimChoice[] {
   if (s.modeId !== x01.id) return [];
   const cfg = s.config as X01Config;
   const seat = s.seat ?? 0;

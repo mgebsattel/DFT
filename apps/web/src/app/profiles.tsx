@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_PROFILE_ID, scopeToProfile, type Profile, type Repositories } from '@dft/storage';
 import { ReposProvider } from './repos';
 
@@ -36,8 +36,10 @@ export function ProfilesProvider({ repos, children }: { repos: Repositories; chi
   }
   useEffect(() => { void reload(); }, [repos]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!profiles) return null;
-  const active = profiles.find((p) => p.id === activeId) ?? profiles[0]!;
+  const active = profiles?.find((p) => p.id === activeId) ?? profiles?.[0] ?? null;
+  // One scoped view per profile, kept across renders (the refit check remembers it, phase 18).
+  const scoped = useMemo(() => (active ? scopeToProfile(repos, active.id) : null), [repos, active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!profiles || !active || !scoped) return null;
   const api: ProfilesApi = {
     profiles,
     active,
@@ -49,7 +51,7 @@ export function ProfilesProvider({ repos, children }: { repos: Repositories; chi
   };
   return (
     <ProfilesContext.Provider value={api}>
-      <ReposProvider key={active.id} repos={scopeToProfile(repos, active.id)}>{children(active.id)}</ReposProvider>
+      <ReposProvider key={active.id} repos={scoped}>{children(active.id)}</ReposProvider>
     </ProfilesContext.Provider>
   );
 }

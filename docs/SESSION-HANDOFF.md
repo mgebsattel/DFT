@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-17)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§32.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§34.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 259 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–17 done, phase 5 is
+- **Checks:** 264 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–19 done, phase 5 is
   13/14 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -85,8 +85,12 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 15 | Routes from your measured doubles (§30) |
 | 16 | Finish map `#/finishes`: every finish against your scatter, tap to practise (§31) |
 | 17 | Trend charts `#/trends`: weekly small multiples with goals, week details, table (§32) |
+| 18 | Session cache: darts and X01 aim ratings once per session, refits only on change, Insights warmed in the background (§33) |
+| 19 | Press and drag on the board (touch): lifted marker, area lit in its shape and named, let go to place (§34) |
 
 ### Notes on recent work
+
+- **Speed (phase 18):** per-session results go through `cachedForSession` (in memory, keyed by id + `updatedAt` + seat). New per-session work that is slow belongs there; bump `SESSION_CACHE_VERSION` when its meaning changes. Group with push, never `[...list, x]` in a loop. To measure, generate a history with stored aims and `updatedAt` (without them the numbers are misleading).
 
 - **Your doubles (phase 15):** measure with the plain model only (`modelOf`, `doublesReport`); advise with
   `adviceModelOf` / `profileFromSettings`. Measured against itself, every double would read 1. `strategyFrom(config)`
@@ -133,17 +137,15 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
   - The first X01 player defaults to "You", so shared games read "You v Sam" in the other profile's History.
   - The computer opponent uses round scatter only.
   - The leg engine assumes the same throw model for every dart.
-  - Calibration refits on every page change (cheap once cached; could run only when sessions change).
   - The Standard engine's route quality is 93.8% against the reference chart. The disagreements are listed by `npm run progress`.
 - **Not yet seen in the browser:**
   - A full X01 game between two profiles (automated tests cover it).
   - The insights page with lots of data.
   - The "~visits" hint with the skill engine on.
-- **Data and stats ideas** offered to the user on 2026-12-17 (built so far: routes from your doubles = phase 15, finish map = phase 16, trend charts = phase 17):
+- **Data and stats ideas** offered to the user on 2026-12-17 (built so far: routes from your doubles = phase 15, finish map = phase 16, trend charts = phase 17, session cache = phase 18):
   - Compare two periods ("last 30 days vs before", with whether the change is more than chance).
   - Your board: landings per target with the average miss and spread as an ellipse.
   - Visit-score and 1st/2nd/3rd-dart breakdown; hit rate across a session (warm-up and tiredness).
-  - Cache each session's numbers when saved, so Stats, Insights and the plan stay fast with a long history.
   - CSV export.
 - **Other ideas** (not agreed with the user yet):
   - Default player names from the active profile.

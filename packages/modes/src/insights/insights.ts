@@ -238,7 +238,8 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
   for (const d of all) {
     // Doubles and the bull come from the doubles report (it also counts Bob's 27 rounds entered as hit counts).
     if (d.aim.ring === 'S' || d.aim.ring === 'MISS' || d.aim.ring === 'SB' || d.aim.ring === 'D' || d.aim.ring === 'DB') continue;
-    groups.set(d.aim, [...(groups.get(d.aim) ?? []), d]);
+    const g = groups.get(d.aim);
+    if (g) g.push(d); else groups.set(d.aim, [d]); // push, not a copy per dart: linear in your darts
   }
   const targets: TargetInsight[] = [...groups].map(([aim, ds]) => {
     const n = ds.length;
@@ -393,7 +394,8 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
     const byAim = new Map<Segment, { x: number; y: number }[]>();
     for (const d of tapped) {
       if (d.aim.ring === 'S' || d.aim.ring === 'MISS') continue;
-      byAim.set(d.aim, [...(byAim.get(d.aim) ?? []), d]);
+      const g = byAim.get(d.aim);
+      if (g) g.push(d); else byAim.set(d.aim, [d]);
     }
     const perTarget = [...byAim].filter(([, ds]) => ds.length >= 8).map(([aim, ds]) => {
       const f = fitScatter(ds.map((d) => ({ aim, x: d.x, y: d.y })));

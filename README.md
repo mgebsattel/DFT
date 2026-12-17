@@ -32,7 +32,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Two strategy engines:**
   - *Standard*: like a checkout chart, with criteria weights you can change. It agrees with a reference chart on 93.8% of finishes.
   - *My skill*: the route with the highest chance to finish for a player who scatters like you.
-- **Calibrated from your darts:** with board input, your scatter and aim bias are fitted automatically.
+- **Calibrated from your darts:** with board input, your scatter and aim bias are fitted automatically. On a phone you press, drag a marker to where the dart landed (the area lights up and is named) and let go.
 - **Your doubles in routes:** routes lean toward the doubles you hit better than your scatter predicts. You can switch this off on the Strategy page (⚙).
 - **Favourite doubles** and your own criteria weights.
 
@@ -116,7 +116,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–17) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–19) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

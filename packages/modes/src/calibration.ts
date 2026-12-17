@@ -4,6 +4,7 @@
  * re-planned after every dart), the target in Around the Clock, the double in Bob's 27. Older sessions get it
  * by replay. Players who ignore the plan make this noisier.
  */
+import { cachedForSession } from './session-cache';
 import { fitScatter, fitThrowModel, parseSegment, type AimedDart, type ThrowSpec } from '@dft/core';
 import { checkoutDrill, type CheckoutDrillConfig, type DrillEvent } from './checkout-drill/checkout-drill';
 import { effectiveEvents } from './game-mode';
@@ -44,7 +45,11 @@ export interface ThrownDart {
  */
 const DARTS_IN_VISIT = 3;
 
-export function thrownDarts(s: StoredSession): ThrownDart[] {
+export function thrownDarts(s: StoredSession): readonly ThrownDart[] {
+  return cachedForSession(s, 'darts', () => thrownDartsOf(s));
+}
+
+function thrownDartsOf(s: StoredSession): ThrownDart[] {
   const out: ThrownDart[] = [];
   const push = (e: { hit: string; at?: { x: number; y: number }; aim?: string }, aim: () => string | null, dartInVisit: number) =>
     out.push({ hit: e.hit, aim: e.aim ?? aim(), dartInVisit, ...(e.at ? { at: e.at } : {}) });

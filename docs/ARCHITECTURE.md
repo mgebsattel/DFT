@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–17 are built; what each one delivered is in its status section (§14, §16–§32).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–19 are built; what each one delivered is in its status section (§14, §16–§34).
 
 ## 1. Goals
 
@@ -287,6 +287,8 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **15 – Routes from your doubles** ✅ | Measured hit rate ÷ predicted per double feeds both engines (personal throw model; "your doubles" criterion), set-ups included; kept up to date, stored per session, switchable on Strategy |
 | **16 – Finish map** ✅ | Every finish 2–170 coloured by your one-visit checkouts (trainer at the board, X01, 121) against your scatter, or by route knowledge (quiz); tap a finish or a row to see details and practise it |
 | **17 – Trend charts** ✅ | Week by week on one shared axis: training days, scoring average, doubles rate, checkout rate against your scatter, 121 high; goals drawn in, tap a week for details, 12 weeks / 6 months / 1 year, table view |
+| **18 – Session cache** ✅ | Each session's darts and X01 aim ratings worked out once (in memory), refits only when sessions or scatter settings changed, Insights warmed in the background, quadratic groupings made linear |
+| **19 – Press and drag on the board** ✅ | On touch screens: press, drag a marker lifted above the finger (the area under it lights up in its own shape and is named), let go to place; zoom-to-tap still works on top; no rectangular focus ring on board areas |
 
 ## 13. Key design decisions (summary)
 
@@ -728,4 +730,50 @@ questions: `docs/PHASE-8-PLAN.md`.
   - **Filters:** 12 weeks / 6 months / 1 year, and Charts / Table ("Trends by week", newest first; a row opens its week).
   - **Width** follows the container (ResizeObserver; 340 in tests). An empty chart says what it needs instead of drawing an empty axis.
 - **Specs.** `tests/roadmap/phase-17-trends.test.ts` (5), `apps/web/test/phase-17-ui.test.tsx` (2).
+
+## 33. Phase 18 status (2026-12-17)
+
+**Session cache and speed.**
+
+- **What was measured.** A generated year of play, with aims stored as the app stores them: X01 legs thrown by the bot, board drills, 121 and scoring.
+  - Replays are cheap: doubles report 60 ms, trends 100 ms, finish map 30 ms warm at 2,000 sessions.
+  - Insights was the problem: 2.1 s at 400 sessions and 12 s at 2,000, on every visit.
+  - Its two causes:
+    - re-rating every X01 dart against the leg engine (`x01Choices`, about 20 ms per game plus a one-off leg-engine build of about 1 s);
+    - grouping darts by target with `[...list, d]`, which copies the whole list for every dart and is quadratic in your darts.
+  - (Darts without a stored aim would fall back to the X01 hint, which is far slower. Every dart since phase 8 has its aim stored.)
+- **Session cache** (`packages/modes/src/session-cache.ts`).
+  - `cachedForSession(s, kind, compute)` keeps a per-session result in memory, keyed by version, kind, id, `updatedAt`, seat, event count and the last event.
+  - `thrownDarts` (kind `darts`) and `x01Choices` (kind `choices:<model id>`) go through it. Results are frozen.
+  - Sessions without an id or `updatedAt` are never cached.
+  - LRU of 20,000 entries; `SESSION_CACHE_VERSION` (bump it when what darts or aim ratings mean changes); `clearSessionCache`, `sessionCacheStats` (hits, misses, size).
+  - Nothing is stored on the device or in exports. The main thread and the Insights worker each keep their own; the worker lives for the whole app, so its cache lasts across visits.
+- **Linear groupings.** Darts by target in Insights (two places) and in `analysis/throws.ts` now use push.
+- **Refits only on change.** `refreshAll(repos)` in `autoCalibrate.ts` runs `refreshCalibration` and `refreshDoubleRatios` (sharing one session list) only when a fingerprint has changed. The fingerprint is the session count, the newest and the sum of `updatedAt`, and `skillSource`, `throwSigma` and `throwSpec`; it is kept per repositories object. `ProfilesProvider` now memoises `scopeToProfile`, so the object stays the same between pages. This fixes the "refits on every page change" limitation.
+- **Insights warm-up.** `warmInsights` runs Insights in the worker 4 s after the app opens (once per profile), so the cache and leg engine are ready. `insightSessions(rows)` passes `updatedAt` along. It does nothing where there is no Worker (tests).
+- **Result** (same history):
+
+  | | Before | After |
+  |---|---|---|
+  | Insights, 400 sessions | 2.1 s every visit | 20 ms from the second run (first run 2.4 s, done in the background) |
+  | Insights, 2,000 sessions | 12 s every visit | 0.1 s from the second run |
+  | Calibration, 2,000 sessions | 0.09 s | 0.05 s, and skipped when nothing changed |
+- **Not done.** No persisted cache: the first Insights run after each app start still rates all X01 games, in the background worker. It would need a Dexie store keyed by model id, which changes when the scatter is refitted.
+- **Specs.** `tests/roadmap/phase-18-cache.test.ts` (4: identical results cold, warm and uncached; work counted with hits and misses, not timed; invalidation by new dart, undo, seat and model; frozen results) and `apps/web/test/phase-18-ui.test.tsx` (1: refits only after a change).
+
+## 34. Phase 19 status (2026-12-17)
+
+**Press and drag on the board** (`components/Dartboard.tsx`).
+
+- **Touch and pen only** (`pointerType` touch or pen). A mouse still clicks and records at once, so mouse users and the existing UI specs are unchanged.
+- **Press, drag, let go.**
+  - **Press:** shows a gold marker `TOUCH_LIFT` (44 px) above the fingertip, so the finger doesn't hide the spot.
+  - **Highlight:** the area under the marker gets a gold outline in its real shape (`areaAt`: wedge path, ring sector, or the bull circles; nothing for a miss).
+  - **Label:** a pill (role status "Aiming") names the area. It sits in the half of the board away from the marker, so it never covers where you're aiming.
+  - **Moves** update all three. **Releasing** places the dart through the same `place()` as a click; **pointercancel** places nothing.
+  - **No double darts:** the click a touch screen fires afterwards is ignored for `CLICK_AFTER_TOUCH_MS` (700 ms).
+- **Zoom-to-tap still works on top:** with zoom on, the first release zooms around the marker, and the next press-drag-release records. The zoom bar now says "Now put the marker exactly where the dart landed".
+- **Touch handling.** The input board's SVG has `touch-action: none` and no text selection or long-press callout, so dragging never scrolls the page. Board areas have no focus outline: browsers drew it as the area's bounding rectangle over the board.
+- **Board positions.** Points come from the SVG's screen matrix, with the lift subtracted. In jsdom (no matrix) the touched area's centre is used, as for clicks.
+- **Specs.** `apps/web/test/phase-19-ui.test.tsx` (4: drag and release records the last area once; a miss and a cancel; zoom then record; a mouse click unchanged).
 

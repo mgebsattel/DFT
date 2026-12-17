@@ -38,6 +38,8 @@ const PHASES: Record<number, string> = {
   15: 'Routes from your doubles',
   16: 'Finish map',
   17: 'Trend charts',
+  18: 'Session cache',
+  19: 'Press and drag on the board',
 };
 
 const root = join(import.meta.dirname, '..');

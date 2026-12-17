@@ -20,9 +20,17 @@ import { FinishMap } from '../features/finishes/FinishMap';
 import { Trends } from '../features/trends/Trends';
 import { navigate, useRoute } from './router';
 import { useAutoCalibration } from './autoCalibrate';
+import { useEffect } from 'react';
+import { insightSessions, warmInsights } from '../features/insights/run';
 
 function AutoCalibrate({ page }: { page: string }) {
-  useAutoCalibration(useRepos(), page);
+  const repos = useRepos();
+  useAutoCalibration(repos, page);
+  // Phase 18: warm the Insights worker once per profile, a few seconds after the app opens.
+  useEffect(() => warmInsights(async () => {
+    const [rows, s] = await Promise.all([repos.sessions.list(), repos.settings.load()]);
+    return { sessions: insightSessions(rows), options: { sigma: s.throwSigma, spec: s.throwSpec } };
+  }), [repos]);
   return null;
 }
 

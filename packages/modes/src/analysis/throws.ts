@@ -137,7 +137,7 @@ export function analyseThrows(ls: readonly Landing[]): ThrowAnalysis {
   const drift = n >= 5 ? driftWords(bx, by, sx, sy, n) : null;
 
   const groups = new Map<string, Offset[]>();
-  for (const o of offs) groups.set(o.aim, [...(groups.get(o.aim) ?? []), o]);
+  for (const o of offs) { const g = groups.get(o.aim); if (g) g.push(o); else groups.set(o.aim, [o]); }
   const perTarget: TargetThrow[] = [...groups].map(([aim, os]) => {
     const ac = os.flatMap((o) => (o.across === null ? [] : [o.across]));
     const al = os.flatMap((o) => (o.along === null ? [] : [o.along]));
