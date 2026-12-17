@@ -1,10 +1,13 @@
 /**
- * Renders the app icons (PNG) from the logo's shapes (apps/web/public/icon.svg) without extra dependencies:
+ * Renders the app icons (PNG) from the logo's shapes (apps/web/public/icon-v2.svg) without extra dependencies:
  * 4×4 supersampling per pixel and a minimal PNG encoder (Node's zlib). Run: npx tsx scripts/make-icons.ts
  *
- * - icon-192.png, icon-512.png: the logo as drawn (rounded corners, transparent outside).
- * - icon-maskable-512.png: full-bleed background, logo inside the 80% safe zone (Android adaptive icons).
- * - apple-touch-icon.png (180): full square, no transparency (iOS rounds the corners itself).
+ * - icon-192-v2.png, icon-512-v2.png: the logo as drawn (rounded corners, transparent outside).
+ * - icon-maskable-512-v2.png: full-bleed background, logo inside the 80% safe zone (Android adaptive icons).
+ * - apple-touch-icon-v2.png (180): full square, no transparency (iOS rounds the corners itself).
+ *
+ * The file names carry a version (-v2): when the logo changes, bump it here, in apps/web/index.html and in
+ * apps/web/vite.config.ts, and rename the files. Phones and the offline cache keep old icons under an unchanged name.
  */
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -100,10 +103,10 @@ function png(size: number, rgba: Buffer): Buffer {
 
 const out = join(import.meta.dirname, '../apps/web/public');
 const files: [string, Buffer][] = [
-  ['icon-192.png', render(192, { roundCorners: true })],
-  ['icon-512.png', render(512, { roundCorners: true })],
-  ['icon-maskable-512.png', render(512, { roundCorners: false, scale: 0.8, fill: true })],
-  ['apple-touch-icon.png', render(180, { roundCorners: false, fill: true })],
+  ['icon-192-v2.png', render(192, { roundCorners: true })],
+  ['icon-512-v2.png', render(512, { roundCorners: true })],
+  ['icon-maskable-512-v2.png', render(512, { roundCorners: false, scale: 0.8, fill: true })],
+  ['apple-touch-icon-v2.png', render(180, { roundCorners: false, fill: true })],
 ];
 for (const [name, data] of files) {
   writeFileSync(join(out, name), data);
