@@ -21,5 +21,6 @@ export * from './training/scoring';
 export * from './progress/progress';
 export * from './analysis/finishes';
 export * from './progress/trends';
+export * from './progress/compare';
 export * from './session-cache';
 export * from './simulate';

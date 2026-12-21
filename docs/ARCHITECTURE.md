@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–20 are built; what each one delivered is in its status section (§14, §16–§35).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–21 are built; what each one delivered is in its status section (§14, §16–§36).
 
 ## 1. Goals
 
@@ -290,6 +290,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **18 – Session cache** ✅ | Each session's darts and X01 aim ratings worked out once (in memory), refits only when sessions or scatter settings changed, Insights warmed in the background, quadratic groupings made linear |
 | **19 – Press and drag on the board** ✅ | On touch screens: press, drag a marker lifted above the finger (the area under it lights up in its own shape and is named), let go to place; zoom-to-tap still works on top; no rectangular focus ring on board areas |
 | **20 – Simulated checkouts** ✅ | Checkout trainer style "Simulated": you choose each aim, your scatter decides where it lands, every aim is graded against the best aim from that spot (re-routing after a miss counted separately); kept out of all real stats |
+| **21 – Compare two periods** ✅ | `#/compare`: scoring average, doubles, checkouts and scatter in an earlier period against a recent one, with the change and whether it is more than chance; doubles and checkouts judged against what your scatter predicts for what you played |
 
 ## 13. Key design decisions (summary)
 
@@ -803,4 +804,30 @@ questions: `docs/PHASE-8-PLAN.md`.
   - Insights (quiz and board only);
   - the History totals.
 - **Specs.** `tests/roadmap/phase-20-sim.test.ts` (7, including: the hint is always rated the best aim; trends, doubles and Insights measure the same with or without a simulated session) and `apps/web/test/phase-20-ui.test.tsx` (3, including: a simulated session leaves no scatter in later drills).
+
+## 36. Phase 21 status (2026-12-21)
+
+**Compare two periods** (`packages/modes/src/progress/compare.ts`, `apps/web/src/features/compare/Compare.tsx`, `#/compare`).
+
+- **API.** `comparePeriods(sessions, { before, after, dayOf, model })` returns one `MetricComparison` per measure: `scoring`, `doubles`, `checkout`, `scatter`. Each has `before` and `after` (`value`, `n`, `expected`), `change` (after − before), `adjustedChange` (doubles and checkouts), `z` (positive = better) and a `verdict`.
+- **Periods.** Whole days, both ends included. Sessions are assigned by `dayOf(createdAt)` (local day), as in trends.
+- **How each measure is tested:**
+  - **Scoring:** totals of full scoring-trainer visits, compared with Welch's t. Different aims, e.g. T20 then T19, are pooled.
+  - **Doubles and checkouts:** compared against your scatter, not as raw rates. Per period, observed − expected over trials, using `doublesReport` rows (expected per double) and `finishMap` cells (expected per finish, one-visit board checkouts from the trainer, X01 and 121). The variance is Σ n·p(1−p)/N², and z = Δresidual ÷ √(var₁ + var₂). Playing easier finishes or doubles in one period therefore can't fake progress. The raw rates and "predicted" rates are still shown, and the row says "mostly the mix you played" when the raw change and the adjusted change point different ways.
+  - **Scatter:** `calibrateSkill` per period (board positions only). Test on ln σ² with variance ≈ 2/df per side, df = 2n − 2. Smaller is better.
+- **The model:** the plain one (`modelOf`), so your recent doubles don't leak into what is "expected".
+- **Verdicts:** one rule for every measure. `COMPARE_Z` = 1.96 (two-sided 5%), with minimum data per period in `COMPARE_MIN`: 10 scoring visits, 30 darts at doubles, 10 board finishes, 30 positioned darts. Below that the verdict is `few`. Otherwise it is `better` or `worse`, or `same`, which is shown as "Could be chance" and never as "no change". With four measures tested at once, one of them reads better or worse by chance about 1 time in 5. The page's note keeps that modest.
+- **Simulated sessions** (phase 20) drop out through `finishMap`, `doublesReport` and `thrownDarts`.
+- **UI:**
+  - **Period presets:** last 30 days against the 30 before (the default), against everything before, last 7 against the 7 before, or chosen dates.
+  - **Table** "Compare periods": measure, earlier, recent (each with its count and the predicted rate), change, and the verdict as icon plus text (▲ Better, ▼ Worse, ≈ Could be chance, · Not enough data), so colour is never the only cue.
+  - **Links** from Trends and Stats.
+- **Specs.** `tests/roadmap/phase-21-compare.test.ts` (5):
+  - a clear improvement;
+  - an easier mix of finishes that must read "same" although the raw rate jumps;
+  - too few data;
+  - a tighter scatter;
+  - day boundaries and simulated sessions.
+
+  `apps/web/test/phase-21-ui.test.tsx` (1): the table with verdicts in words, and switching presets.
 

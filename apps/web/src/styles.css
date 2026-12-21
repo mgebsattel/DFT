@@ -589,3 +589,18 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 .aim-list li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; padding: 0.3rem 0.5rem; border-radius: 6px; border-left: 3px solid var(--gold); }
 .aim-list li.good { border-left-color: var(--accent); }
 .aim-list .tag { font-size: 0.75rem; padding: 0 0.4rem; border-radius: 999px; border: 1px solid var(--gold); }
+
+/* Compare two periods (phase 21) */
+.compare-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 0.4rem 0 0.8rem; }
+.compare-table th, .compare-table td { text-align: left; vertical-align: top; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); }
+.compare-table thead th { font-size: 0.8rem; font-weight: 600; color: var(--muted, #9aa); }
+.compare-table thead th span, .compare-table td span.small { display: block; font-weight: 400; }
+.compare-table td strong { font-size: 1.05rem; }
+.compare-verdict { font-weight: 600; }
+.compare-verdict.better { color: var(--accent); }
+.compare-verdict.worse { color: var(--board-red, #e5534b); }
+.compare-verdict.same, .compare-verdict.few { color: var(--muted, #9aa); font-weight: 400; }
+.compare-dates { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.compare-dates fieldset { display: flex; gap: 0.5rem; }
+.compare-notes p { margin: 0.3rem 0; }
+@media (max-width: 480px) { .compare-table { font-size: 0.85rem; } .compare-table th, .compare-table td { padding: 0.4rem 0.2rem; } }

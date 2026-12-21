@@ -43,6 +43,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Personal bests** on Stats, with "New best" on game summaries.
 - **Finish map:** every finish 2–170, coloured by how often you check it out compared with your scatter (or how well you know the route). Tap a finish or a row to practise it.
 - **Trends:** week-by-week charts of training days, scoring average, doubles, checkout rate (against your scatter) and your 121 high, with your goals drawn in.
+- **Compare two periods:** last 30 days against the 30 before (or any dates) for scoring, doubles, checkouts and scatter, with whether each change is more than chance. Doubles and checkouts are judged against what your scatter predicts for what you played, so an easier mix doesn't count as progress.
 - **Stats and Insights:** weakest finishes, hit rates against your scatter, what your choices cost, scoring vs finishing, pressure, weekly trend.
 - **Where your darts land:** heat map, distance to the aim, drift and grouping.
 - **Profiles:** several players on one device, each with their own sessions and settings.
@@ -117,7 +118,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–20) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–21) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

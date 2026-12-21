@@ -48,7 +48,7 @@ export function Trends() {
   return (
     <div className="page trends-page">
       <h1>Trends</h1>
-      <p className="muted">One point per week. Weeks need {30} darts for a scoring or doubles point and 5 finishes for a checkout point. Tap a week to see it in every chart.</p>
+      <p className="muted">One point per week. Weeks need {30} darts for a scoring or doubles point and 5 finishes for a checkout point. Tap a week to see it in every chart. <a href="#/compare">Compare two periods →</a></p>
       <div className="trend-filters">
         <Segmented value={span} options={[['12', '12 weeks'], ['26', '6 months'], ['52', '1 year']]} onChange={(v) => setSpan(v as Span)} />
         <Segmented value={view} options={[['charts', 'Charts'], ['table', 'Table']]} onChange={(v) => setView(v as 'charts' | 'table')} />
