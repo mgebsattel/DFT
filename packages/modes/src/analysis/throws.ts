@@ -209,3 +209,81 @@ export function heatGrid(points: readonly { x: number; y: number }[], o: { cell?
   if (total > 0) for (let k = 0; k < values.length; k++) { values[k] = values[k]! / total; if (values[k]! > max) max = values[k]!; }
   return { cell, size, extent, values, max };
 }
+
+// ── Your board (phase 22) ──────────────────────────────────────────────────
+
+/** Darts a target needs before its spread and average miss are drawn. */
+export const BOARD_MIN_DARTS = 5;
+
+/**
+ * An ellipse in board mm (y up) that holds `coverage` of a 2-D normal spread: centre, semi-axes, and `angle` in
+ * degrees as SVG's rotate() takes it (clockwise on screen, so −θ of the board angle).
+ */
+export interface Ellipse { readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly angle: number; readonly coverage: number }
+
+/** The ellipse around your landing points that holds about `coverage` of them (null with fewer than BOARD_MIN_DARTS). */
+export function spreadEllipse(points: readonly { x: number; y: number }[], coverage = 0.5): Ellipse | null {
+  const n = points.length;
+  if (n < BOARD_MIN_DARTS) return null;
+  const cx = mean(points.map((p) => p.x));
+  const cy = mean(points.map((p) => p.y));
+  let a = 0, b = 0, c = 0;
+  for (const p of points) { a += (p.x - cx) ** 2; b += (p.x - cx) * (p.y - cy); c += (p.y - cy) ** 2; }
+  a /= n - 1; b /= n - 1; c /= n - 1;
+  const mid = (a + c) / 2, half = Math.sqrt(((a - c) / 2) ** 2 + b * b);
+  const l1 = mid + half, l2 = Math.max(0, mid - half);
+  const theta = 0.5 * Math.atan2(2 * b, a - c); // long axis, board angle (counter-clockwise, y up)
+  const k = Math.sqrt(-2 * Math.log(1 - coverage)); // radius of a 2-D standard normal holding `coverage`
+  return { cx, cy, rx: k * Math.sqrt(l1), ry: k * Math.sqrt(l2), angle: (-theta * 180) / Math.PI, coverage };
+}
+
+export interface TargetPicture {
+  readonly aim: string;
+  readonly darts: number;
+  /** Where you aim (board mm, y up). */
+  readonly aimPoint: { readonly x: number; readonly y: number };
+  /** Your average miss from the aim point. */
+  readonly bias: { readonly x: number; readonly y: number };
+  /** The average miss in words ("6 mm low, 4 mm left") when it is clearly more than chance. */
+  readonly drift: string | null;
+  /** Where half your darts at this target land. */
+  readonly ellipse: Ellipse;
+  readonly hitRate: number;
+}
+
+/** Every target with an exact aim point and at least `minDarts` landings, most darts first. */
+export function boardPicture(ls: readonly Landing[], minDarts = BOARD_MIN_DARTS): TargetPicture[] {
+  const groups = new Map<string, { l: Landing; o: Offset }[]>();
+  for (const l of ls) {
+    const o = offsetOf(l);
+    if (!o) continue;
+    const g = groups.get(o.aim);
+    if (g) g.push({ l, o }); else groups.set(o.aim, [{ l, o }]);
+  }
+  const out: TargetPicture[] = [];
+  for (const [aim, g] of groups) {
+    if (g.length < Math.max(minDarts, BOARD_MIN_DARTS)) continue;
+    const dxs = g.map((x) => x.o.dx), dys = g.map((x) => x.o.dy);
+    const bx = mean(dxs), by = mean(dys);
+    const ellipse = spreadEllipse(g.map((x) => x.l.at))!;
+    out.push({
+      aim, darts: g.length, aimPoint: aimPoint(parseSegment(aim)!), bias: { x: bx, y: by },
+      drift: driftWords(bx, by, sd(dxs, bx), sd(dys, by), g.length), ellipse,
+      hitRate: g.filter((x) => x.o.hitAim).length / g.length,
+    });
+  }
+  return out.sort((x, y) => y.darts - x.darts || x.aim.localeCompare(y.aim, 'en', { numeric: true }));
+}
+
+/** Your board positions from sessions in a period (whole days, by `dayOf`) and modes; simulated darts never count. */
+export function landingsIn(
+  sessions: readonly (StoredSession & { readonly createdAt: number })[],
+  o: { dayOf: (ts: number) => string; period?: { from: string; to: string } | null; modes?: readonly string[] | null },
+): Landing[] {
+  return landings(sessions.filter((s) => {
+    if (o.modes && !o.modes.includes(s.modeId)) return false;
+    if (!o.period) return true;
+    const d = o.dayOf(s.createdAt);
+    return d >= o.period.from && d <= o.period.to;
+  }));
+}

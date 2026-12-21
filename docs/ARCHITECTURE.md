@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–21 are built; what each one delivered is in its status section (§14, §16–§36).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–22 are built; what each one delivered is in its status section (§14, §16–§37).
 
 ## 1. Goals
 
@@ -291,6 +291,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **19 – Press and drag on the board** ✅ | On touch screens: press, drag a marker lifted above the finger (the area under it lights up in its own shape and is named), let go to place; zoom-to-tap still works on top; no rectangular focus ring on board areas |
 | **20 – Simulated checkouts** ✅ | Checkout trainer style "Simulated": you choose each aim, your scatter decides where it lands, every aim is graded against the best aim from that spot (re-routing after a miss counted separately); kept out of all real stats |
 | **21 – Compare two periods** ✅ | `#/compare`: scoring average, doubles, checkouts and scatter in an earlier period against a recent one, with the change and whether it is more than chance; doubles and checkouts judged against what your scatter predicts for what you played |
+| **22 – Your board** ✅ | `#/board`: for each target, your average miss (line), spread as a 50% ellipse with its real shape and tilt, and a sentence ("T20: you land 6 mm low, 4 mm left"); all targets on one board or one zoomed in; period and mode filters |
 
 ## 13. Key design decisions (summary)
 
@@ -830,4 +831,24 @@ questions: `docs/PHASE-8-PLAN.md`.
   - day boundaries and simulated sessions.
 
   `apps/web/test/phase-21-ui.test.tsx` (1): the table with verdicts in words, and switching presets.
+
+## 37. Phase 22 status (2026-12-21)
+
+**Your board** (`#/board`, `apps/web/src/features/board/YourBoard.tsx`; logic in `packages/modes/src/analysis/throws.ts`).
+
+- **`spreadEllipse(points, coverage = 0.5)`.** The covariance of the landing points gives the ellipse's semi-axes and tilt: eigenvalues λ₁ and λ₂ and the long-axis angle θ = ½·atan2(2·cov, var x − var y). It is scaled by k = √(−2·ln(1 − coverage)), so about half your darts land inside (1.18 σ). `angle` is in SVG terms (−θ, since screen y points down). It needs `BOARD_MIN_DARTS` (5).
+- **`boardPicture(landings)`.** Every target with an exact aim point (trebles, doubles, the bulls) and at least 5 darts, most darts first. Each has its aim point, its average miss (`bias`), `drift` in words (the same rule as Insights: at least 2 mm and 2 standard errors), the ellipse around its landings and the hit rate. Big singles have no exact aim point and are left out, as in Insights.
+- **`landingsIn(sessions, { dayOf, period, modes })`.** Board positions filtered by local day and mode. Simulated darts never count (through `thrownDarts`).
+- **The page:**
+  - **Filters:** period (all time, last 30 days, last 7 days), mode (only modes you have played) and target.
+  - **All targets:** every target's ellipse, average-miss line and aim cross on the whole board.
+  - **One target:** the board zooms to it through the new read-only `Dartboard window` prop, and its dots are drawn. Each target gets a sentence such as "T20: you land 6 mm low, 4 mm left on average, spread 14 × 8 mm · 23% in the bed (60 darts)".
+  - **Marks:** the ellipse, line and cross have dark rings under them (2 px gold or blue, or white, on a 5 px dark line, non-scaling), so they read on every board colour at any zoom.
+- **Specs.** `tests/roadmap/phase-22-board.test.ts` (4):
+  - the ellipse's shape and tilt;
+  - about half the darts inside;
+  - per-target sentences, with too-few targets left out;
+  - period, mode and sim filters.
+
+  `apps/web/test/phase-22-ui.test.tsx` (1): the sentence, one ellipse, the dots for one target, and an empty mode.
 

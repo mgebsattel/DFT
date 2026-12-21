@@ -13,6 +13,8 @@ export interface DartboardProps {
   zoom?: boolean;
   /** A picture of the board, not an input (results, heat maps). */
   readOnly?: boolean;
+  /** Read-only pictures: show only this square of the board (centre in board mm, y up; span = width in mm). */
+  window?: { readonly x: number; readonly y: number; readonly span: number } | null;
   /** Extra SVG drawn on top, in board mm with SVG y pointing down. */
   children?: ReactNode;
   label?: string;
@@ -76,11 +78,13 @@ function areaAt(at: LandingPoint): { name: string; shape: { d: string } | { r: n
 }
 
 /** Tap where the dart landed. The tap position is recorded, which lets the app learn your scatter and aim bias. */
-export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, children, label: name = 'Dartboard' }: DartboardProps) {
+export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, window: win, children, label: name = 'Dartboard' }: DartboardProps) {
   const svg = useRef<SVGSVGElement>(null);
   /** Centre of the zoomed window in board mm (y up), or null when showing the whole board. */
-  const [focus, setFocus] = useState<LandingPoint | null>(null);
-  const scale = focus ? ZOOM_SPAN / (2 * VIEW) : 1;
+  const [tapFocus, setFocus] = useState<LandingPoint | null>(null);
+  const focus: LandingPoint | null = tapFocus ?? (win ? { x: win.x, y: win.y } : null);
+  const span = tapFocus ? ZOOM_SPAN : win?.span ?? ZOOM_SPAN;
+  const scale = focus ? span / (2 * VIEW) : 1;
   /** Touch in progress: where the marker is (board mm) and which finger. */
   const [aim, setAim] = useState<{ at: LandingPoint; pointer: number } | null>(null);
   const clicksOffUntil = useRef(0);
@@ -104,7 +108,7 @@ export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, childr
 
   /** Record a dart at `at`, or with zoom on and the whole board showing, zoom in around it first. */
   function place(at: LandingPoint, keyboard = false) {
-    if (zoom && !focus && !keyboard) {
+    if (zoom && !tapFocus && !keyboard) {
       // First tap: zoom in around it (kept inside the board's square).
       const lim = VIEW - ZOOM_SPAN / 2;
       setFocus({ x: Math.max(-lim, Math.min(lim, at.x)), y: Math.max(-lim, Math.min(lim, at.y)) });
@@ -118,7 +122,7 @@ export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, childr
   /** Screen pixels between fingertip and marker: TOUCH_LIFT plus one marker diameter, as drawn on this board. */
   const lift = () => {
     const w = svg.current?.getBoundingClientRect().width ?? 0;
-    const unitsWide = focus ? ZOOM_SPAN : 2 * VIEW;
+    const unitsWide = focus ? span : 2 * VIEW;
     return TOUCH_LIFT + (w > 0 ? (2 * MARKER_R * scale * w) / unitsWide : 0);
   };
 
@@ -158,8 +162,8 @@ export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, childr
     <div className={`dartboard ${disabled ? 'disabled' : ''} ${readOnly ? 'static' : ''}`} role={readOnly ? 'img' : 'group'} aria-label={name}>
       <svg
         ref={svg}
-        viewBox={focus ? `${focus.x - ZOOM_SPAN / 2} ${-focus.y - ZOOM_SPAN / 2} ${ZOOM_SPAN} ${ZOOM_SPAN}` : `${-VIEW} ${-VIEW} ${2 * VIEW} ${2 * VIEW}`}
-        className={focus ? 'zoomed' : undefined}
+        viewBox={focus ? `${focus.x - span / 2} ${-focus.y - span / 2} ${span} ${span}` : `${-VIEW} ${-VIEW} ${2 * VIEW} ${2 * VIEW}`}
+        className={tapFocus ? 'zoomed' : undefined}
       >
         <circle r={VIEW} fill="var(--board-surround)" {...named('Miss')} {...press({ x: 0, y: 185 })} />
         {AREAS.map((a) => (
@@ -191,7 +195,7 @@ export function Dartboard({ onDart, marks = [], disabled, readOnly, zoom, childr
           <strong>{areaAt(aim.at).name}</strong> <span className="small">let go to place</span>
         </div>
       )}
-      {focus && (
+      {tapFocus && (
         <div className="zoom-bar" role="status" aria-label="Zoomed">
           <span className="small">Now put the marker exactly where the dart landed</span>
           <button type="button" className="ghost small" onClick={() => setFocus(null)} aria-label="Cancel zoom">Cancel</button>

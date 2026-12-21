@@ -136,6 +136,10 @@ function InsightsLink() {
         <strong>Trends →</strong>
         <span className="muted small">Week by week: training days, scoring average, doubles, checkouts and your 121 high, with your goals drawn in.</span>
       </a>
+      <a className="insights-link card" href="#/board">
+        <strong>Your board →</strong>
+        <span className="muted small">Where your darts land at each target: your average miss and your spread, by period and mode.</span>
+      </a>
       <a className="insights-link card" href="#/compare">
         <strong>Compare two periods →</strong>
         <span className="muted small">Is your training working? Last month against the one before, with whether each change is more than chance.</span>

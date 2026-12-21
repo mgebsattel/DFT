@@ -604,3 +604,14 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 .compare-dates fieldset { display: flex; gap: 0.5rem; }
 .compare-notes p { margin: 0.3rem 0; }
 @media (max-width: 480px) { .compare-table { font-size: 0.85rem; } .compare-table th, .compare-table td { padding: 0.4rem 0.2rem; } }
+
+/* Your board (phase 22) */
+.spread-ellipse { fill: rgba(255, 216, 74, 0.18); stroke: var(--gold); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.spread-ellipse-halo { fill: none; stroke: #111; stroke-width: 5px; vector-effect: non-scaling-stroke; }
+.bias-halo { stroke: #111; stroke-width: 5px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.board-page .aim-cross { vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.aim-cross-halo { stroke: #111; stroke-width: 5px; fill: none; vector-effect: non-scaling-stroke; }
+.board-page .bias-arrow { stroke: #7dc8ff; stroke-linecap: round; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.board-targets { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.35rem; }
+.board-targets li { display: flex; gap: 0.5rem; align-items: baseline; }
+.board-targets button { min-width: 3.2rem; }
