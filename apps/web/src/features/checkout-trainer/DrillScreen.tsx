@@ -64,7 +64,7 @@ export function DrillScreen({ id }: { id: string }) {
     <div className="page drill">
       <div className="drill-bar">
         <span className="muted small">{describeConfig(cfg)}</span>
-        <span className="score-pill">Round {progress} · ✓ {summary.successes}</span>
+        <span className="score-pill">Round {progress} · {cfg.style === 'sim' ? `best aims ${(summary.aims?.best ?? 0) + (state.current?.decisions ?? []).filter((d) => d.credit >= BEST_AIM).length}/${(summary.aims?.decisions ?? 0) + (state.current?.decisions?.length ?? 0)}` : `✓ ${summary.successes}`}</span>
       </div>
 
       {round ? (
@@ -208,17 +208,17 @@ function SimRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; disp
         <span className="muted small">Where do you aim?{inVisit > 0 && last && last.hit !== last.aim ? ' Re-plan from here.' : ''}</span>
         {hint ? <RouteChips route={best} size="sm" placeholder="no finish this visit" /> : <button className="ghost small" onClick={() => setHint(true)}>Hint</button>}
       </div>
-      <DartInput zoom={false} showMarks={false} onDart={(target) => aim(target)} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
+      <DartInput aim onDart={(target) => aim(target)} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
     </>
   );
 }
 
 /** Sim feedback: every aim of the round, where it landed, and how it compares with the best. */
-function AimList({ decisions }: { decisions: readonly AimDecision[] }) {
+function AimList({ decisions, count = true }: { decisions: readonly AimDecision[]; count?: boolean }) {
   const best = decisions.filter((d) => d.credit >= BEST_AIM).length;
   return (
     <section className="aim-list" aria-label="Your aims">
-      <div className="muted small">Your aims: {best} of {decisions.length} the best</div>
+      <div className="muted small">{count ? `Your aims: ${best} of ${decisions.length} the best` : 'Your aims'}</div>
       <ol>
         {decisions.map((d, i) => (
           <li key={i} className={d.credit >= BEST_AIM ? 'good' : 'off'}>
@@ -246,9 +246,13 @@ function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; confi
     return r ? judgeRoute(r, round.score, config.dartsPerVisit, opts) : null;
   }, [round]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const good = round.outcome === 'correct' || round.outcome === 'checked-out';
+  const sim = config.style === 'sim' && !!round.decisions?.length;
+  const aimsBest = round.decisions?.filter((d) => d.credit >= BEST_AIM).length ?? 0;
+  const aimsAll = round.decisions?.length ?? 0;
+  // Sim: the choice of aim is the skill, the dice decide whether it checks out.
+  const good = sim ? aimsBest === aimsAll : round.outcome === 'correct' || round.outcome === 'checked-out';
   /** A working route nearly as good as the best: not a miss. */
-  const close = round.outcome === 'legal' && (round.credit ?? 0) >= 0.8;
+  const close = sim ? aimsBest > 0 : round.outcome === 'legal' && (round.credit ?? 0) >= 0.8;
   let title: string;
   switch (round.outcome) {
     case 'correct': title = 'Spot on: that\'s the recommended route'; break;
@@ -259,15 +263,18 @@ function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; confi
     case 'not-finished': title = multi ? `${round.leave} left after ${round.thrown.length} darts` : `${round.leave} left`; break;
     case 'skipped': title = `Here's the route for ${round.score}`; break;
   }
+  const result = title;
+  if (sim) title = aimsBest === aimsAll ? `Best aim with every dart${aimsAll > 1 ? ` (${aimsAll})` : ''}` : `${aimsBest} of ${aimsAll} aims the best`;
   const reasons = verdict?.reasons.length ? verdict.reasons : round.outcome === 'correct' && e ? e.reasons : [];
   return (
     <section className={`feedback ${good ? 'good' : close ? 'close' : round.outcome === 'skipped' ? 'neutral' : 'bad'}`} aria-live="polite">
       <div className="eyebrow">Finish {round.score}</div>
       <h2>{title}</h2>
+      {sim && <p className="muted small" aria-label="Result">Your scatter: {result.charAt(0).toLowerCase() + result.slice(1)}</p>}
       {(round.answer || round.thrown.length > 0) && (
         <div className="feedback-row"><span className="muted small">{round.answer ? 'You said' : 'You threw'}</span><RouteChips route={round.answer ?? round.thrown} /></div>
       )}
-      {round.decisions && round.decisions.length > 0 && <AimList decisions={round.decisions} />}
+      {round.decisions && round.decisions.length > 0 && <AimList decisions={round.decisions} count={!sim} />}
       {(!multi || round.recommended) && (
         <div className="feedback-row"><span className="muted small">{multi ? 'One-visit route' : 'Recommended'}</span><RouteChips route={round.recommended} /></div>
       )}
@@ -294,17 +301,27 @@ function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; confi
 
 function Summary({ state }: { state: CheckoutDrillState }) {
   const s = checkoutDrill.summary(state);
-  const missed = state.history.filter((r) => r.outcome !== 'correct' && r.outcome !== 'checked-out');
+  const sim = state.config.style === 'sim';
+  const missed = sim
+    ? state.history.filter((r) => r.decisions?.some((d) => d.credit < BEST_AIM))
+    : state.history.filter((r) => r.outcome !== 'correct' && r.outcome !== 'checked-out');
   return (
     <section className="summary">
       <h2>Session done</h2>
+      {sim && s.aims ? (
+      <div className="stats">
+        <div><strong>{s.aims.best}/{s.aims.decisions}</strong><span>best aims</span></div>
+        <div><strong>{s.aims.decisions ? `${Math.round(s.aims.credit * 100)}%` : '–'}</strong><span>aim quality (close aims count partly)</span></div>
+        {s.aims.afterMiss > 0 && <div><strong>{s.aims.afterMissBest}/{s.aims.afterMiss}</strong><span>best re-routes after a miss</span></div>}
+        <div><strong>{s.successes}/{s.rounds}</strong><span>checked out (your scatter decides)</span></div>
+      </div>
+      ) : (
       <div className="stats">
         <div><strong>{s.successes}/{s.rounds}</strong><span>{state.config.style === 'quiz' ? 'best route' : 'checked out'}</span></div>
         <div><strong>{s.successRate === null ? '–' : `${Math.round(s.successRate * 100)}%`}</strong><span>{state.config.style === 'quiz' ? 'score (close routes count partly)' : 'success'}</span></div>
         {s.averageDarts !== null && <div><strong>{s.averageDarts.toFixed(1)}</strong><span>darts per checkout</span></div>}
-        {s.aims && s.aims.decisions > 0 && <div><strong>{s.aims.best}/{s.aims.decisions}</strong><span>best aims</span></div>}
-        {s.aims && s.aims.afterMiss > 0 && <div><strong>{s.aims.afterMissBest}/{s.aims.afterMiss}</strong><span>best re-routes after a miss</span></div>}
       </div>
+      )}
       {missed.length > 0 && (
         <>
           <h3>Worth another look</h3>

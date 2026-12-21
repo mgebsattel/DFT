@@ -64,4 +64,41 @@ describe('Phase 20 – simulated checkouts', () => {
     expect((latest.config as CheckoutDrillConfig).style).toBe('board');
     expect((latest.config as CheckoutDrillConfig).throwSigma).toBeUndefined(); // standard engine: no scatter
   });
+
+  it('grades a simulated round by its aims, not by whether the scatter checked out', async () => {
+    const { user, repos } = setup();
+    const config: CheckoutDrillConfig = { ...DEFAULT_DRILL_CONFIG, style: 'sim', rounds: 1, seed: 3, throwSigma: 14, source: { kind: 'fixed', score: 81 } };
+    await repos.sessions.save({ id: 'sim2', modeId: 'checkout-drill', config, events: [], createdAt: 1, updatedAt: 1, finished: false, summary: null });
+    await go('session/sim2');
+    expect(await screen.findByText(/best aims 0\/0/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('radio', { name: 'Board' }));
+    for (let i = 0; i < 3 && !screen.queryByRole('button', { name: 'Next' }); i++) {
+      await user.click(screen.getByRole('button', { name: 'T19' }));
+    }
+    expect(await screen.findByRole('heading', { name: /Best aim with every dart|aims the best/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Result')).toHaveTextContent(/Your scatter: (checked out|bust|\d+ left)/i);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const done = await screen.findByRole('heading', { name: 'Session done' });
+    const stats = done.parentElement!.querySelector('.stats')!;
+    expect(stats.firstElementChild).toHaveTextContent(/best aims/);
+    expect(stats).toHaveTextContent(/checked out \(your scatter decides\)/);
+    expect(stats).not.toHaveTextContent(/success/);
+  });
+
+  it('offers zoom-to-tap while aiming, off until you tick it', async () => {
+    const { user, repos } = setup();
+    const config: CheckoutDrillConfig = { ...DEFAULT_DRILL_CONFIG, style: 'sim', rounds: 1, seed: 3, throwSigma: 14, source: { kind: 'fixed', score: 81 } };
+    await repos.sessions.save({ id: 'sim3', modeId: 'checkout-drill', config, events: [], createdAt: 1, updatedAt: 1, finished: false, summary: null });
+    await go('session/sim3');
+    await user.click(await screen.findByRole('radio', { name: 'Board' }));
+    const box = screen.getByRole('checkbox', { name: 'Zoom to tap' });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect((await repos.settings.load()).aimZoom).toBe(true);
+    expect((await repos.settings.load()).boardZoom).toBeUndefined(); // the board-mode setting stays as it was
+    await user.click(screen.getByRole('button', { name: 'T19' }));
+    expect(screen.queryByRole('status', { name: 'Last dart' })).toBeNull(); // first tap zooms in
+    expect(screen.getByRole('status', { name: 'Zoomed' })).toBeInTheDocument();
+  });
 });

@@ -807,6 +807,14 @@ questions: `docs/PHASE-8-PLAN.md`.
   - the History totals.
 - **Specs.** `tests/roadmap/phase-20-sim.test.ts` (7, including: the hint is always rated the best aim; trends, doubles and Insights measure the same with or without a simulated session) and `apps/web/test/phase-20-ui.test.tsx` (3, including: a simulated session leaves no scatter in later drills).
 
+- **Graded by aims (follow-up, 2026-12-21).** The skill is choosing the best next dart, and whether the scatter checks out is luck, so a simulated round is graded by its aims.
+  - The bar shows "best aims n/m".
+  - The feedback title is "Best aim with every dart" or "n of m aims the best", and its colour follows the aims. The result ("Your scatter: checked out in 3 darts") is a muted line under it.
+  - The summary leads with best aims, aim quality (average credit) and re-routes after a miss. "Checked out" comes last, and there is no success rate.
+  - "Worth another look" lists rounds with an aim that wasn't the best.
+  - History shows "n/m best aims".
+- **Zoom while aiming.** `DartInput`'s `aim` prop is used for the simulated trainer and for picking your own aim in games. It hides the tap dots and shows the "Zoom to tap" checkbox with its own setting, `aimZoom`, which is off unless ticked. The board-mode `boardZoom` is not touched.
+
 ## 36. Phase 21 status (2026-12-21)
 
 **Compare two periods** (`packages/modes/src/progress/compare.ts`, `apps/web/src/features/compare/Compare.tsx`, `#/compare`).

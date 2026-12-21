@@ -87,7 +87,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 17 | Trend charts `#/trends`: weekly small multiples with goals, week details, table (§32) |
 | 18 | Session cache: darts and X01 aim ratings once per session, refits only on change, Insights warmed in the background (§33) |
 | 19 | Press and drag on the board (touch): lifted marker, area lit in its shape and named, let go to place (§34) |
-| 20 | Simulated checkouts: you aim, your scatter throws, each aim graded against the best (re-routing after a miss); not in real stats (§35) |
+| 20 | Simulated checkouts: you aim, your scatter throws, each aim graded against the best (re-routing after a miss), scored by aims not checkouts, optional zoom while aiming; not in real stats (§35) |
 | 21 | Compare two periods (`#/compare`): scoring, doubles, checkouts and scatter, with change and whether it is more than chance; doubles and checkouts against your scatter's prediction (§36) |
 | 22 | Your board (`#/board`): per target, average miss and a 50% spread ellipse with its real shape, in words too; period and mode filters (§37) |
 | 23 | Visits and darts (`#/visits`): visit-score bands, points per dart, 1st/2nd/3rd dart against prediction with a fade verdict (§38) |

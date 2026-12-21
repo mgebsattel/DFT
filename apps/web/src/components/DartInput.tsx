@@ -11,15 +11,19 @@ export interface DartInputProps {
   zoom?: boolean;
   /** Dots where you tapped (off when the tap is an aim, not where the dart landed). */
   showMarks?: boolean;
+  /** The tap picks an aim, not where a dart landed: no dots, and its own zoom setting (off unless ticked). */
+  aim?: boolean;
 }
 
 /** Dart entry: number pad or dartboard (remembered in the settings). The board also records where darts landed. */
-export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride, showMarks = true }: DartInputProps) {
+export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride, showMarks: marksOn = true, aim = false }: DartInputProps) {
   const [settings, save] = useSettings();
   const [marks, setMarks] = useState<LandingPoint[]>([]);
   const mode = settings?.dartInput ?? 'pad';
   const choose = (m: 'pad' | 'board') => settings && void save({ ...settings, dartInput: m });
-  const zoom = zoomOverride ?? zoomOn(settings?.boardZoom);
+  const showMarks = marksOn && !aim;
+  const zoom = zoomOverride ?? (aim ? settings?.aimZoom === true : zoomOn(settings?.boardZoom));
+  const setZoom = (on: boolean) => settings && void save(aim ? { ...settings, aimZoom: on } : { ...settings, boardZoom: on ? 'on' : 'off' });
   return (
     <div className="dart-input">
       <div className="segmented small" role="radiogroup" aria-label="Input">
@@ -32,13 +36,13 @@ export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride, showMa
       {mode === 'board' ? (
         <>
           {zoomOverride === undefined && <label className="check small zoom-toggle">
-            <input type="checkbox" checked={zoom} onChange={(e) => settings && void save({ ...settings, boardZoom: e.target.checked ? 'on' : 'off' })} /> Zoom to tap
+            <input type="checkbox" checked={zoom} onChange={(e) => setZoom(e.target.checked)} /> Zoom to tap
           </label>}
           <Dartboard
             zoom={zoom}
             disabled={disabled}
             marks={showMarks ? marks : []}
-            onDart={(l, at) => { setMarks((m) => [...m.slice(-2), at]); onDart(l, at); }}
+            onDart={(l, at) => { if (!aim) setMarks((m) => [...m.slice(-2), at]); onDart(l, at); }}
           />
           {onUndo && (
             <div className="row actions">

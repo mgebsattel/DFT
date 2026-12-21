@@ -40,6 +40,8 @@ function scoreText(r: Row): string {
   if (r.modeId === 'scoring') return s.average == null ? '–' : `Ø ${(s.average as number).toFixed(1)}`;
   if (r.modeId === '121') return s.highest == null ? `0/${s.rounds}` : `up to ${String(s.highest)}`;
   if (r.modeId === 'cricket') return s.marksPerRound == null ? '–' : `${(s.marksPerRound as number).toFixed(1)} MPR`;
+  const aims = s.aims as { best: number; decisions: number } | undefined;
+  if (r.modeId === 'checkout-drill' && (r.config as { style?: string }).style === 'sim' && aims) return `${aims.best}/${aims.decisions} best aims`;
   return `${s.successes}/${s.rounds}`;
 }
 

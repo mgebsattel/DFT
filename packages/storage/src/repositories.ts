@@ -57,6 +57,8 @@ export interface Settings {
    * touch screens, off with a mouse.
    */
   readonly boardZoom?: 'auto' | 'on' | 'off';
+  /** Board input while picking an aim (simulated trainer, own aim in games): zoom-to-tap too. Absent = off. */
+  readonly aimZoom?: boolean;
   /** X01 only: enter single darts or a visit's total (phase 8). Absent = darts. */
   readonly x01Entry?: 'darts' | 'total';
   /** Where throwSigma came from: a level id ('club', …) or 'calibrated'. */

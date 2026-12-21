@@ -482,7 +482,7 @@ function X01Screen({ id }: { id: string }) {
               )}
               <DartInput
                 disabled={botTurn}
-                zoom={picking ? false : undefined}
+                aim={picking}
                 onDart={throwDart}
                 onUndo={canUndo && !botTurn ? () => { setOwnAim(null); setPicking(false); undo(); } : undefined}
               />

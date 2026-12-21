@@ -14,7 +14,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Checkout trainer:** random finishes in a range, your weakest finishes, or one you choose.
   - Quiz mode: name the route.
   - At the board: enter each dart and get a new plan after every miss.
-  - Simulated: you choose each aim, your own scatter decides where the dart lands, and every aim is rated against the best one. Practises re-routing after a miss; these darts don't count in your stats.
+  - Simulated: you choose each aim, your own scatter decides where the dart lands, and every aim is rated against the best one. The session is scored by your aims, not by whether the dice checked out. Practises re-routing after a miss, with optional zoom-to-tap; these darts don't count in your stats.
   - Finishes in 3, 6 or 9 darts; partial credit for close answers.
 - **Explore:** the best route for any score, why it beats the alternatives, and a decision tree for "if I miss?".
 - **Set-up trainer:** what to score from 171–300 so you leave a good finish.
