@@ -4,18 +4,11 @@
  */
 import { BULL, D, LEG_MAX_SCORE, T, gaussianModel, label, legSolver, type Segment, type ThrowModel } from '@dft/core';
 import { nextRandom } from '../rng';
+import { sampleSegment as sample } from '../simulate';
 import { dartsIn, x01, type X01Config, type X01State } from './x01';
 
 export function isBotTurn(s: X01State): boolean {
   return s.winner === null && s.config.bots?.[s.current] !== undefined;
-}
-
-function sample(model: ThrowModel, aim: Segment, u: number): Segment {
-  const out = model.outcomes(aim);
-  for (const o of out) {
-    if ((u -= o.p) <= 0) return o.segment;
-  }
-  return out[out.length - 1]!.segment;
 }
 
 /** Where a computer player aims: the leg engine's best aim (getting in first under double / master in). */

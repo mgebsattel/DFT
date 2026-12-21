@@ -1,10 +1,11 @@
 import {
   throwModelFor, type ThrowSpec,
   STANDARD_PROFILE, bestRoute, customProfile, explain, finishPool, judgeRoute, label, parseSegment,
-  LEG_MAX_SCORE, adviseLeg, adviseSetup, applyDart, canFinish, routeCredit, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
+  LEG_MAX_SCORE, adviseLeg, checkoutSolver, legSolver, MISS, adviseSetup, applyDart, canFinish, routeCredit, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
 } from '@dft/core';
 import type { GameMode, ModeSummary } from '../game-mode';
 import { nextRandom } from '../rng';
+import { dartRandom, sampleLabel } from '../simulate';
 
 export type FinishSource =
   | { readonly kind: 'random'; readonly min: number; readonly max: number; readonly excludeBogeys: boolean }
@@ -24,11 +25,14 @@ export type FinishSource =
 
 export interface CheckoutDrillConfig {
   readonly source: FinishSource;
-  /** quiz: name the route you'd take · board: enter the darts you actually throw. */
-  readonly style: 'quiz' | 'board';
+  /**
+   * quiz: name the route you'd take · board: enter the darts you actually throw ·
+   * sim (phase 20): choose where to aim, your scatter decides where it lands, and each aim is graded.
+   */
+  readonly style: 'quiz' | 'board' | 'sim';
   readonly dartsPerVisit: 1 | 2 | 3;
   /**
-   * Visits allowed per finish (board style only; default 1). 2 or 3 visits of 3 darts make a 6- or 9-dart
+   * Visits allowed per finish (board and sim; default 1). 2 or 3 visits of 3 darts make a 6- or 9-dart
    * finish: after a visit without checkout you continue from what is left, after a bust from the visit's start.
    */
   readonly visits?: 1 | 2 | 3;
@@ -69,6 +73,27 @@ export type DrillEvent =
   | { readonly type: 'skip' }
   | { readonly type: 'undo' };
 
+/** Sim style: one aim you chose, where it landed, and how it compares with the best aim from that spot. */
+export interface AimDecision {
+  readonly aim: string;
+  readonly hit: string;
+  /** The best aim from that spot for your scatter. */
+  readonly best: string;
+  /** Your aim's value ÷ the best aim's value (1 = as good as the best). */
+  readonly credit: number;
+  /** The previous dart of this visit missed what it was aimed at: this aim is a re-route. */
+  readonly afterMiss: boolean;
+  /** Finishable this visit: P(checkout this visit) for your aim and the best one. */
+  readonly p?: number;
+  readonly bestP?: number;
+  /** Setting up a later visit: expected visits to finish for your aim and the best one. */
+  readonly visits?: number;
+  readonly bestVisits?: number;
+}
+
+/** An aim at least this close to the best counts as the best (ties and rounding). */
+export const BEST_AIM = 0.995;
+
 export type RoundOutcome =
   | 'checked-out' // board: finished within the visit
   | 'bust' // board
@@ -92,6 +117,8 @@ export interface RoundRecord {
   readonly leave: number | null;
   /** Board, multi-visit finishes: visits used (1 when absent). */
   readonly visits?: number;
+  /** Sim style: every aim of the round. */
+  readonly decisions?: readonly AimDecision[];
 }
 
 /** A round's share of a point: board = checked out or not; quiz = the named route's credit. */
@@ -108,10 +135,12 @@ export interface CurrentRound {
   /** Multi-visit finishes: the visit being thrown (1-based) and the score it started on. */
   readonly visit?: number;
   readonly visitStart?: number;
+  /** Sim style: the aims so far this round. */
+  readonly decisions?: readonly AimDecision[];
 }
 
 /** Visits per finish this config allows (quiz is always one visit). */
-export const visitsPerFinish = (c: CheckoutDrillConfig): number => (c.style === 'board' ? c.visits ?? 1 : 1);
+export const visitsPerFinish = (c: CheckoutDrillConfig): number => (c.style === 'quiz' ? 1 : c.visits ?? 1);
 
 export interface CheckoutDrillState {
   readonly config: CheckoutDrillConfig;
@@ -178,6 +207,47 @@ export interface CheckoutDrillSummary extends ModeSummary {
   /** Board style: average darts used per checkout. */
   readonly averageDarts: number | null;
   readonly byScore: Readonly<Record<number, { attempts: number; successes: number }>>;
+  /** Sim style: aims chosen, how many were the best, and the same for aims after a miss; credit = average credit. */
+  readonly aims?: { decisions: number; best: number; afterMiss: number; afterMissBest: number; credit: number };
+}
+
+/** The throw model a sim session throws with (its stored scatter). */
+function simModel(cfg: CheckoutDrillConfig) {
+  const m = strategyOptions(cfg).throwModel;
+  if (!m) throw new Error('A simulated session needs a scatter (throwSigma or throwSpec)');
+  return m;
+}
+
+/**
+ * Where a dart aimed at `aim` lands in the current round of a sim session (a label). Fixed per session seed, round
+ * and dart: the UI stores the result as an ordinary dart event, so replays and undo give the same landing.
+ */
+export function simulatedDart(state: CheckoutDrillState, aim: string): string {
+  const cur = state.current;
+  if (!cur) throw new Error('No round in progress');
+  return sampleLabel(simModel(state.config), aim, dartRandom(state.config.seed, state.history.length, cur.thrown.length));
+}
+
+/** Grade an aim from the current spot: against P(checkout) when this visit can finish, else expected visits. */
+function gradeAim(cfg: CheckoutDrillConfig, cur: CurrentRound, aim: Segment, hit: string): AimDecision {
+  const model = simModel(cfg);
+  const start = cur.visitStart ?? cur.score;
+  const inVisit = cfg.dartsPerVisit - cur.dartsLeft;
+  const prev = inVisit > 0 ? cur.decisions?.[cur.decisions.length - 1] : undefined;
+  const afterMiss = !!prev && prev.hit !== prev.aim;
+  const base = { aim: label(aim), hit, afterMiss };
+  const setup = (cur.visit ?? 1) < visitsPerFinish(cfg) && !canFinish(cur.remaining, cur.dartsLeft, cfg.outRule) && cur.remaining <= LEG_MAX_SCORE;
+  if (setup) {
+    const leg = legSolver(model, cfg.outRule);
+    const best = leg.ranked(cur.remaining, cur.dartsLeft, start)[0];
+    const visits = leg.followValue([aim], cur.remaining, cur.dartsLeft, start);
+    if (best) return { ...base, best: label(best.aim), credit: visits > 0 ? Math.min(1, best.visits / visits) : 1, visits, bestVisits: best.visits };
+  }
+  const solver = checkoutSolver(model, cfg.outRule);
+  const best = solver.state(cur.remaining, cur.dartsLeft, start);
+  const mine = solver.aimValue(cur.remaining, cur.dartsLeft, start, aim);
+  const credit = best.v > 0 ? Math.max(0, Math.min(1, mine.v / best.v)) : 1;
+  return { ...base, best: best.aim ? label(best.aim) : label(aim), credit, p: mine.p, bestP: best.p };
 }
 
 export type CheckoutDrill = Omit<GameMode<CheckoutDrillConfig, CheckoutDrillState, DrillEvent>, 'summary'> & {
@@ -222,9 +292,16 @@ export const checkoutDrill: CheckoutDrill = {
       }
 
       case 'dart': {
-        if (cfg.style !== 'board') return state;
+        if (cfg.style === 'quiz') return state;
         const seg = parseSegment(event.hit);
         if (!seg) return state;
+        let decisions = cur.decisions;
+        if (cfg.style === 'sim') {
+          const aim = event.aim ? parseSegment(event.aim) : null;
+          if (!aim || aim === MISS) return state;
+          decisions = [...(decisions ?? []), gradeAim(cfg, cur, aim, label(seg))];
+        }
+        const sim = decisions ? { decisions } : {};
         const result = applyDart(cur.remaining, seg, cfg.outRule);
         const dartsLeft = cur.dartsLeft - 1;
         const thrown = [...cur.thrown, label(seg)];
@@ -234,17 +311,18 @@ export const checkoutDrill: CheckoutDrill = {
         const base = {
           score: cur.score, thrown, answer: null, recommended: recommendedFor(state, cur.score), rank: null,
           ...(allowed > 1 ? { visits: visit } : {}),
+          ...sim,
         };
         if (result.kind === 'finished') return finishRound(state, { ...base, outcome: 'checked-out', leave: null });
         const visitOver = result.kind === 'bust' || dartsLeft === 0;
         if (visitOver && visit < allowed) {
           // Next visit: from what is left, or from this visit's start after a bust.
           const next = result.kind === 'bust' ? visitStart : result.remaining;
-          return { ...state, current: { ...cur, remaining: next, dartsLeft: cfg.dartsPerVisit, thrown, visit: visit + 1, visitStart: next } };
+          return { ...state, current: { ...cur, remaining: next, dartsLeft: cfg.dartsPerVisit, thrown, visit: visit + 1, visitStart: next, ...sim } };
         }
         if (result.kind === 'bust') return finishRound(state, { ...base, outcome: 'bust', leave: visitStart });
         if (dartsLeft === 0) return finishRound(state, { ...base, outcome: 'not-finished', leave: result.remaining });
-        return { ...state, current: { ...cur, remaining: result.remaining, dartsLeft, thrown } };
+        return { ...state, current: { ...cur, remaining: result.remaining, dartsLeft, thrown, ...sim } };
       }
 
       default:
@@ -269,7 +347,14 @@ export const checkoutDrill: CheckoutDrill = {
       e.attempts++;
       e.successes += roundCredit(r);
     }
+    const all = played.flatMap((r) => r.decisions ?? []);
+    const isBest = (d: AimDecision) => d.credit >= BEST_AIM;
+    const after = all.filter((d) => d.afterMiss);
+    const aims = state.config.style === 'sim'
+      ? { decisions: all.length, best: all.filter(isBest).length, afterMiss: after.length, afterMissBest: after.filter(isBest).length, credit: all.length ? all.reduce((s, d) => s + d.credit, 0) / all.length : 0 }
+      : undefined;
     return {
+      ...(aims ? { aims } : {}),
       rounds: played.length,
       successes,
       successRate: played.length ? points / played.length : null,

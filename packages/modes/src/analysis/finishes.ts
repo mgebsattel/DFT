@@ -70,7 +70,7 @@ export function finishMap(sessions: readonly StoredSession[], model: ThrowModel,
   for (const s of sessions) {
     if (s.modeId === checkoutDrill.id) {
       const cfg = s.config as CheckoutDrillConfig;
-      if (cfg.outRule !== outRule || visitsPerFinish(cfg) > 1) continue;
+      if (cfg.outRule !== outRule || visitsPerFinish(cfg) > 1 || cfg.style === 'sim') continue;
       for (const r of replay(checkoutDrill, cfg, s.events as DrillEvent[]).history) {
         if (r.outcome === 'skipped') continue;
         if (cfg.style === 'board') visit(r.score, r.outcome === 'checked-out', 'trainer');

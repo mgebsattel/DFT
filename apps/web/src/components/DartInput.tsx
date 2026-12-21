@@ -9,10 +9,12 @@ export interface DartInputProps {
   disabled?: boolean;
   /** Overrides the zoom-to-tap setting (e.g. off while picking an aim, where the segment is enough). */
   zoom?: boolean;
+  /** Dots where you tapped (off when the tap is an aim, not where the dart landed). */
+  showMarks?: boolean;
 }
 
 /** Dart entry: number pad or dartboard (remembered in the settings). The board also records where darts landed. */
-export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride }: DartInputProps) {
+export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride, showMarks = true }: DartInputProps) {
   const [settings, save] = useSettings();
   const [marks, setMarks] = useState<LandingPoint[]>([]);
   const mode = settings?.dartInput ?? 'pad';
@@ -35,7 +37,7 @@ export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride }: Dart
           <Dartboard
             zoom={zoom}
             disabled={disabled}
-            marks={marks}
+            marks={showMarks ? marks : []}
             onDart={(l, at) => { setMarks((m) => [...m.slice(-2), at]); onDart(l, at); }}
           />
           {onUndo && (

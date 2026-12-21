@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–19 are built; what each one delivered is in its status section (§14, §16–§34).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–20 are built; what each one delivered is in its status section (§14, §16–§35).
 
 ## 1. Goals
 
@@ -289,6 +289,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **17 – Trend charts** ✅ | Week by week on one shared axis: training days, scoring average, doubles rate, checkout rate against your scatter, 121 high; goals drawn in, tap a week for details, 12 weeks / 6 months / 1 year, table view |
 | **18 – Session cache** ✅ | Each session's darts and X01 aim ratings worked out once (in memory), refits only when sessions or scatter settings changed, Insights warmed in the background, quadratic groupings made linear |
 | **19 – Press and drag on the board** ✅ | On touch screens: press, drag a marker lifted above the finger (the area under it lights up in its own shape and is named), let go to place; zoom-to-tap still works on top; no rectangular focus ring on board areas |
+| **20 – Simulated checkouts** ✅ | Checkout trainer style "Simulated": you choose each aim, your scatter decides where it lands, every aim is graded against the best aim from that spot (re-routing after a miss counted separately); kept out of all real stats |
 
 ## 13. Key design decisions (summary)
 
@@ -776,4 +777,30 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Touch handling.** The input board's SVG has `touch-action: none` and no text selection or long-press callout, so dragging never scrolls the page. Board areas have no focus outline: browsers drew it as the area's bounding rectangle over the board.
 - **Board positions.** Points come from the SVG's screen matrix, with the lift subtracted. In jsdom (no matrix) the touched area's centre is used, as for clicks.
 - **Specs.** `apps/web/test/phase-19-ui.test.tsx` (4: drag and release records the last area once; a miss and a cancel; zoom then record; a mouse click unchanged).
+
+## 35. Phase 20 status (2026-12-21)
+
+**Simulated checkouts**: a third checkout-trainer style, `style: 'sim'`, for practising re-routing after a miss.
+
+- **Flow.** You choose where to aim, on the board (zoom off: the segment is enough) or the pad. `simulatedDart(state, aim)` (`checkout-drill.ts`) draws where it lands from the session's throw model, and the UI stores it as an ordinary `{ type: 'dart', hit, aim }` event. Replays, undo and the session cache stay deterministic.
+- **Randomness.** `dartRandom(seed, round, dart)` (`simulate.ts`) fixes each dart's random number by the session seed, the round index and the dart index. Undo and aiming at the same spot again gives the same landing, so a miss can't be re-rolled.
+- **The model.** `strategyOptions(config).throwModel`: your scatter (`throwSpec`, else `throwSigma`), with your measured doubles when they are on. `startDrill` always copies the scatter into a sim config, whatever engine is chosen, so the aims are rated by the same model that throws the darts. Without a calibration this is the level's scatter; the setup screen says which.
+- **Shared sampling.** `sampleSegment(model, aim, u)` now lives in `simulate.ts`; the computer opponent uses it too.
+- **Grading.** Each dart gets an `AimDecision` (`aim`, `hit`, `best`, `credit`, `afterMiss`), on `CurrentRound.decisions` while the round runs and on `RoundRecord.decisions` after it.
+  - **This visit can finish** (or it is the last visit): `checkoutSolver`'s new `aimValue(remaining, darts, visitStart, aim)` against `state(...)`. Credit = your value ÷ the best value. `p` and `bestP` are P(checkout this visit).
+  - **Setting up a later visit** (6 and 9 darts): `legSolver.followValue([aim])` against `ranked(...)[0]`. Credit = best visits ÷ your visits.
+  - **Best aim:** credit ≥ `BEST_AIM` (0.995).
+  - **After a miss:** `afterMiss` means the previous dart of the same visit missed what it was aimed at.
+- **Summary.** `summary.aims`: decisions, best aims, aims after a miss and how many of those were the best, and the average credit. The summary screen shows "best aims" and "best re-routes after a miss".
+- **UI.** `SimRound` shows no plan. A "Hint" button shows it if you ask. After each dart a "Last dart" status reads, for example, "Aimed T19 → S19 (missed) · best aim" or "Better: S18 (12% vs 5% to finish)". The round feedback has a "Your aims" list with an "after a miss" tag.
+- **No stale scatter.** `startDrill` drops the strategy fields (`seed`, `favouriteDoubles`, `weights`, `throwSigma`, `throwSpec`, `doubleRatios`) from the remembered config and takes them from the settings only. Without this, one simulated session would leave its scatter in every later board or quiz drill for a standard-engine user.
+- **No aim dots on the board.** `DartInput showMarks={false}`: a dot on the tap would suggest the dart landed where you aimed.
+- **Speed.** The first graded aim of a 6- or 9-dart finish builds the leg engine, about 0.7 s on a desktop (once per session).
+- **Kept out of real stats.** Simulated darts are your model's, not yours, so they are left out of:
+  - scatter and doubles calibration (`thrownDarts` reads board sessions only);
+  - finish stats, weakest finishes and habits (`playedRounds`);
+  - the finish map;
+  - Insights (quiz and board only);
+  - the History totals.
+- **Specs.** `tests/roadmap/phase-20-sim.test.ts` (7, including: the hint is always rated the best aim; trends, doubles and Insights measure the same with or without a simulated session) and `apps/web/test/phase-20-ui.test.tsx` (3, including: a simulated session leaves no scatter in later drills).
 

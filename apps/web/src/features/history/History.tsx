@@ -50,7 +50,7 @@ export function History() {
   useEffect(load, [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rows) return <div className="page"><p className="muted">Loading…</p></div>;
-  const totals = rows.filter((r) => r.modeId === 'checkout-drill' || r.modeId === 'setup-drill').reduce((t, r) => ({ rounds: t.rounds + (r.summary?.rounds ?? 0), ok: t.ok + (r.summary?.successes ?? 0) }), { rounds: 0, ok: 0 });
+  const totals = rows.filter((r) => (r.modeId === 'checkout-drill' && (r.config as { style?: string }).style !== 'sim') || r.modeId === 'setup-drill').reduce((t, r) => ({ rounds: t.rounds + (r.summary?.rounds ?? 0), ok: t.ok + (r.summary?.successes ?? 0) }), { rounds: 0, ok: 0 });
 
   return (
     <div className="page history">

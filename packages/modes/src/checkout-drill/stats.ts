@@ -30,7 +30,8 @@ export interface FinishStat {
  * and are left out of per-finish stats, weakest finishes and habits.
  */
 export function playedRounds(sessions: readonly DrillSessionData[]): { config: CheckoutDrillConfig; round: RoundRecord }[] {
-  return sessions.filter((s) => visitsPerFinish(s.config) === 1).flatMap((s) =>
+  // Simulated sessions (phase 20) are your scatter's darts, not yours: left out.
+  return sessions.filter((s) => visitsPerFinish(s.config) === 1 && s.config.style !== 'sim').flatMap((s) =>
     replay(checkoutDrill, s.config, s.events)
       .history.filter((r) => r.outcome !== 'skipped')
       .map((round) => ({ config: s.config, round })),

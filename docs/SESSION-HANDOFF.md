@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-17)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§34.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§35.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 264 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–19 done, phase 5 is
+- **Checks:** 278 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–20 done, phase 5 is
   13/14 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -87,6 +87,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 17 | Trend charts `#/trends`: weekly small multiples with goals, week details, table (§32) |
 | 18 | Session cache: darts and X01 aim ratings once per session, refits only on change, Insights warmed in the background (§33) |
 | 19 | Press and drag on the board (touch): lifted marker, area lit in its shape and named, let go to place (§34) |
+| 20 | Simulated checkouts: you aim, your scatter throws, each aim graded against the best (re-routing after a miss); not in real stats (§35) |
 
 ### Notes on recent work
 

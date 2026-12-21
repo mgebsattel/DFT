@@ -23,6 +23,8 @@ export function TrainerSetup() {
   const [showPlan, setShowPlan] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [personal, setPersonal] = useState(false);
+  /** Where the simulated darts' scatter comes from: "your measured scatter" or a level. */
+  const [scatter, setScatter] = useState<{ sigma: number; measured: boolean } | null>(null);
 
   useEffect(() => {
     void settings.load().then((s) => {
@@ -31,6 +33,7 @@ export function TrainerSetup() {
       setPersonal(s.favouriteDoubles.length > 0 || !!s.strategyWeights);
       if (last?.source.kind === 'fixed') setSpecific(last.source.score);
       setShowPlan(s.showPlan);
+      setScatter({ sigma: s.throwSpec ? Math.sqrt(s.throwSpec.sx * s.throwSpec.sy) : s.throwSigma, measured: s.skillSource === 'calibrated' });
       setLoaded(true);
     });
   }, [settings]);
@@ -129,13 +132,21 @@ export function TrainerSetup() {
         <legend>How you train</legend>
         <Segmented
           value={cfg.style}
-          options={[['quiz', 'Quiz: name the route'], ['board', 'At the board: enter your darts']]}
+          options={[['quiz', 'Quiz: name the route'], ['board', 'At the board: enter your darts'], ['sim', 'Simulated: aim, your scatter throws']]}
           onChange={(v) => {
             // The quiz is one visit: leaving the board resets 6/9 darts to 3.
             if (v === 'quiz' && visits > 1) setDarts('3');
             set({ style: v as CheckoutDrillConfig['style'] });
           }}
         />
+        {cfg.style === 'sim' && (
+          <p className="muted small">
+            You choose where to aim; the dart lands where your scatter would put it
+            ({scatter ? `${scatter.measured ? 'your measured' : 'level'} scatter, about ${Math.round(scatter.sigma)} mm` : 'your scatter'}). After a miss, pick the
+            best way on. Each aim is rated against the best one. These darts don't count in your stats.
+            {scatter && !scatter.measured && <> Throw some darts with board input and it uses your own scatter.</>}
+          </p>
+        )}
         {cfg.style === 'board' && (
           <label className="check">
             <input type="checkbox" checked={showPlan} onChange={(e) => setShowPlan(e.target.checked)} /> Show the plan while throwing
@@ -149,7 +160,7 @@ export function TrainerSetup() {
           <label className="field"><span>Darts to finish</span>
             <Segmented
               value={String(darts)}
-              options={cfg.style === 'board' ? [['1', '1'], ['2', '2'], ['3', '3'], ['6', '6'], ['9', '9']] : [['1', '1'], ['2', '2'], ['3', '3']]}
+              options={cfg.style !== 'quiz' ? [['1', '1'], ['2', '2'], ['3', '3'], ['6', '6'], ['9', '9']] : [['1', '1'], ['2', '2'], ['3', '3']]}
               onChange={setDarts}
             />
           </label>
@@ -158,7 +169,7 @@ export function TrainerSetup() {
           </label>
           <RoundsField value={cfg.rounds} onChange={(rounds) => set({ rounds })} />
         </div>
-        {cfg.style === 'quiz' && <p className="muted small">6 and 9 darts: choose "At the board". The quiz asks for one visit's route.</p>}
+        {cfg.style === 'quiz' && <p className="muted small">6 and 9 darts: choose "At the board" or "Simulated". The quiz asks for one visit's route.</p>}
         {visits > 1 && (
           <p className="muted small">
             Up to {visits} visits of 3 darts: after a visit without checkout you go on from what is left, after a bust from where that visit started.
@@ -167,7 +178,10 @@ export function TrainerSetup() {
       </fieldset>
 
       <p className="muted small strategy-note">
-        Routes follow {personal ? 'your strategy' : 'the standard strategy'}. <a href="#/strategy">Change</a>
+        {cfg.style === 'sim'
+          ? <>Aims are rated by your chance of finishing with your scatter. </>
+          : <>Routes follow {personal ? 'your strategy' : 'the standard strategy'}. </>}
+        <a href="#/strategy">Change</a>
       </p>
 
       {error && <p className="error" role="alert">{error}</p>}

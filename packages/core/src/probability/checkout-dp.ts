@@ -25,6 +25,8 @@ export interface CheckoutSolver {
   readonly outRule: OutRule;
   /** Value of being on `remaining` with `darts` left in a visit that started on `visitStart`. */
   state(remaining: number, darts: number, visitStart?: number): StateValue;
+  /** Value of aiming at `aim` from that state and playing best afterwards (phase 20: grading a chosen aim). */
+  aimValue(remaining: number, darts: number, visitStart: number, aim: Segment): { v: number; p: number };
   /** P(checkout this visit) with optimal aims and re-planning. */
   pFinish(remaining: number, darts: number): number;
   /** P(checkout this visit) when following `route` while it hits, re-planning after a miss. */
@@ -128,6 +130,7 @@ export function checkoutSolver(model: ThrowModel, outRule: OutRule = 'double'): 
     model,
     outRule,
     state,
+    aimValue: (r, d, start, aim) => (d <= 0 || r < 2 ? terminal(r) : aimValue(r, d, start, aim)),
     pFinish: (r, d) => state(r, d).p,
     routeP: (route, r, d) => follow(route, 0, r, d, r).p,
     routeValue: (route, r, d) => ({ route, ...follow(route, 0, r, d, r) }),
