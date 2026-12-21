@@ -615,3 +615,15 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 .board-targets { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.35rem; }
 .board-targets li { display: flex; gap: 0.5rem; align-items: baseline; }
 .board-targets button { min-width: 3.2rem; }
+
+/* Visits and darts (phase 23) */
+.band-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 0.4rem 0; }
+.band-table th, .band-table td { padding: 0.25rem 0.35rem; text-align: left; white-space: nowrap; }
+.band-table thead th { font-size: 0.8rem; font-weight: 600; color: var(--muted, #9aa); }
+.band-table td:nth-child(3), .band-table td:nth-child(4) { text-align: right; }
+.dart-table th, .dart-table td { padding: 0.35rem 0.6rem; }
+.dart-table td, .dart-table thead th:not(:first-child) { text-align: right; }
+.band-bar { width: 60%; }
+.band-bar span { display: block; height: 10px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.fade-verdict.fades { border-left: 3px solid var(--gold); padding-left: 0.5rem; }
+.fade-verdict.improves { border-left: 3px solid var(--accent); padding-left: 0.5rem; }

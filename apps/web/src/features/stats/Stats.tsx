@@ -140,6 +140,10 @@ function InsightsLink() {
         <strong>Your board →</strong>
         <span className="muted small">Where your darts land at each target: your average miss and your spread, by period and mode.</span>
       </a>
+      <a className="insights-link card" href="#/visits">
+        <strong>Visits and darts →</strong>
+        <span className="muted small">How your scoring visits spread (26, 41, 60, 100+), and whether your third dart holds up.</span>
+      </a>
       <a className="insights-link card" href="#/compare">
         <strong>Compare two periods →</strong>
         <span className="muted small">Is your training working? Last month against the one before, with whether each change is more than chance.</span>

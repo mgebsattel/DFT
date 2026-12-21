@@ -43,6 +43,7 @@ const PHASES: Record<number, string> = {
   20: 'Simulated checkouts',
   21: 'Compare two periods',
   22: 'Your board',
+  23: 'Visit and dart breakdown',
 };
 
 const root = join(import.meta.dirname, '..');

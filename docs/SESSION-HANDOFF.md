@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-17)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§37.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§38.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 289 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–22 done, phase 5 is
+- **Checks:** 295 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–23 done, phase 5 is
   13/14 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -90,6 +90,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 20 | Simulated checkouts: you aim, your scatter throws, each aim graded against the best (re-routing after a miss); not in real stats (§35) |
 | 21 | Compare two periods (`#/compare`): scoring, doubles, checkouts and scatter, with change and whether it is more than chance; doubles and checkouts against your scatter's prediction (§36) |
 | 22 | Your board (`#/board`): per target, average miss and a 50% spread ellipse with its real shape, in words too; period and mode filters (§37) |
+| 23 | Visits and darts (`#/visits`): visit-score bands, points per dart, 1st/2nd/3rd dart against prediction with a fade verdict (§38) |
 
 ### Notes on recent work
 
@@ -136,15 +137,15 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ### Suggested next (offered to the user, not yet agreed)
 
-Recommended next: the visit and dart breakdown. The user picks one; build it as the next phase (specs first).
+Recommended next: the session curve. The user picks one; build it as the next phase (specs first).
 
 1. ~~Compare two periods~~: built as phase 21.
 2. ~~Your board~~: built as phase 22.
-3. **Visit and dart breakdown.** A chart of visit scores in the scoring trainer (how often 26, 41, 60, 100+) and the hit rate on the 1st, 2nd and 3rd dart of a visit: are you inconsistent, or do you fade within a visit?
+3. ~~Visit and dart breakdown~~: built as phase 23.
 4. **Session curve.** Hit rate across a session (darts 1–9, 10–30, 30+): warm-up and tiredness, and a suggested session length. It extends the warm-up check in Insights.
 5. **CSV export.** Darts, visits and sessions as a spreadsheet for your own analysis (History, next to Export / Import).
 
-Already built from the same list (2026-12-17): routes from your doubles (15), finish map (16), trend charts (17), session cache (18), compare two periods (21), your board (22). Simulated checkouts (20) came from the user's own request. Press and drag on the board (19) came from the user's feedback on zoom-to-tap.
+Already built from the same list (2026-12-17): routes from your doubles (15), finish map (16), trend charts (17), session cache (18), compare two periods (21), your board (22), visit and dart breakdown (23). Simulated checkouts (20) came from the user's own request. Press and drag on the board (19) came from the user's feedback on zoom-to-tap.
 
 ### Other ideas (not agreed yet)
 

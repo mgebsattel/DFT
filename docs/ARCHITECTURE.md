@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–22 are built; what each one delivered is in its status section (§14, §16–§37).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–23 are built; what each one delivered is in its status section (§14, §16–§38).
 
 ## 1. Goals
 
@@ -292,6 +292,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **20 – Simulated checkouts** ✅ | Checkout trainer style "Simulated": you choose each aim, your scatter decides where it lands, every aim is graded against the best aim from that spot (re-routing after a miss counted separately); kept out of all real stats |
 | **21 – Compare two periods** ✅ | `#/compare`: scoring average, doubles, checkouts and scatter in an earlier period against a recent one, with the change and whether it is more than chance; doubles and checkouts judged against what your scatter predicts for what you played |
 | **22 – Your board** ✅ | `#/board`: for each target, your average miss (line), spread as a 50% ellipse with its real shape and tilt, and a sentence ("T20: you land 6 mm low, 4 mm left"); all targets on one board or one zoomed in; period and mode filters |
+| **23 – Visit and dart breakdown** ✅ | `#/visits`: scoring visits in bands (under 26 … 180) with average, median and spread, points per dart, and hit rate of the 1st, 2nd and 3rd dart against what your scatter predicts, with a fade verdict |
 
 ## 13. Key design decisions (summary)
 
@@ -851,4 +852,29 @@ questions: `docs/PHASE-8-PLAN.md`.
   - period, mode and sim filters.
 
   `apps/web/test/phase-22-ui.test.tsx` (1): the sentence, one ellipse, the dots for one target, and an empty mode.
+
+## 38. Phase 23 status (2026-12-21)
+
+**Visit and dart breakdown** (`#/visits`, `apps/web/src/features/visits/Visits.tsx`; logic in `packages/modes/src/analysis/visits.ts`).
+
+- **`visitBreakdown(sessions, { model, dayOf, period })`.**
+  - **`visits`:** full scoring-trainer visits counted in bands: under 26, 26–40, 41–59, 60–99, 100–139, 140–179, 180. Each band has its count and share, and the visits as a whole have their mean, median and standard deviation.
+  - **`pointsByDart`:** average points of the 1st, 2nd and 3rd dart in the scoring trainer.
+  - **`byDart`:** every aimed dart in every mode, by its place in the visit, with the hit rate and the rate your scatter predicts for the same targets (`model.p(aim, aim)`, the plain model).
+- **Fade verdict.** The third dart against the first, each as observed − expected, which is the same residual test as phase 21. The variance is Σ p(1−p)/n² per position. `VISIT_Z` = 1.96 and `MIN_POSITION_DARTS` = 30 per position. The verdict is `fades`, `improves`, `steady` (could be chance) or `few`. A third dart that often goes at a double or the bull therefore isn't called a fade; a spec checks exactly that.
+- **Simulated darts** stay out (through `thrownDarts`). The period is by local day.
+- **The page:**
+  - **Period:** all time, 30 days or 7 days.
+  - **Visit scores:** a table with a bar per band. The bars are scaled to the most common band, the share and count are written out, and the average, median and spread are given in a sentence.
+  - **Points per dart,** with a hint about a blocked bed when the third dart scores 3 or more points less.
+  - **"Darts of a visit" table:** hit rate, predicted rate and darts for each position. The verdict comes in words with advice, never as colour alone.
+  - **Link** from Stats.
+- **Specs.** `tests/roadmap/phase-23-visits.test.ts` (5):
+  - bands, median and spread;
+  - points by dart;
+  - a real fade;
+  - a harder third target that must read "steady";
+  - too few darts, period and sim filters.
+
+  `apps/web/test/phase-23-ui.test.tsx` (1).
 
