@@ -813,6 +813,7 @@ questions: `docs/PHASE-8-PLAN.md`.
   - The summary leads with best aims, aim quality (average credit) and re-routes after a miss. "Checked out" comes last, and there is no success rate.
   - "Worth another look" lists rounds with an aim that wasn't the best.
   - History shows "n/m best aims".
+- **No finish this visit.** When even the best aim has under 0.5% to check out this visit, every aim would read "0% vs 0%". So `gradeAim` adds `next`/`bestNext`, which is P(checkout next visit) averaged over where the dart may land (busts count from the visit start), and `leave`/`bestLeave`. The feedback then reads, for example, "Better: S18, same 40 leave, safer misses (46% vs 37% to finish next visit)". The credit was already based on that value. Where both whole percentages are equal, one decimal is shown.
 - **Zoom while aiming.** `DartInput`'s `aim` prop is used for the simulated trainer and for picking your own aim in games. It hides the tap dots and shows the "Zoom to tap" checkbox with its own setting, `aimZoom`, which is off unless ticked. The board-mode `boardZoom` is not touched.
 
 ## 36. Phase 21 status (2026-12-21)

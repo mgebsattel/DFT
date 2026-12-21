@@ -1,7 +1,7 @@
 import {
   throwModelFor, type ThrowSpec,
   STANDARD_PROFILE, bestRoute, customProfile, explain, finishPool, judgeRoute, label, parseSegment,
-  LEG_MAX_SCORE, adviseLeg, checkoutSolver, legSolver, MISS, adviseSetup, applyDart, canFinish, routeCredit, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
+  LEG_MAX_SCORE, NEXT_VISIT_WEIGHT, adviseLeg, checkoutSolver, legSolver, MISS, adviseSetup, applyDart, canFinish, routeCredit, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
 } from '@dft/core';
 import type { GameMode, ModeSummary } from '../game-mode';
 import { nextRandom } from '../rng';
@@ -89,10 +89,20 @@ export interface AimDecision {
   /** Setting up a later visit: expected visits to finish for your aim and the best one. */
   readonly visits?: number;
   readonly bestVisits?: number;
+  /**
+   * No finish possible this visit (P ≈ 0 for every aim): P(checkout next visit) for your aim and the best one,
+   * averaged over where the dart may land (busts count from the visit's start), and what each leaves on a hit.
+   */
+  readonly next?: number;
+  readonly bestNext?: number;
+  readonly leave?: number | null;
+  readonly bestLeave?: number | null;
 }
 
 /** An aim at least this close to the best counts as the best (ties and rounding). */
 export const BEST_AIM = 0.995;
+/** Below this P(checkout this visit) for the best aim, aims are compared by the finish they leave instead. */
+const NO_FINISH_NOW = 0.005;
 
 export type RoundOutcome =
   | 'checked-out' // board: finished within the visit
@@ -247,7 +257,13 @@ function gradeAim(cfg: CheckoutDrillConfig, cur: CurrentRound, aim: Segment, hit
   const best = solver.state(cur.remaining, cur.dartsLeft, start);
   const mine = solver.aimValue(cur.remaining, cur.dartsLeft, start, aim);
   const credit = best.v > 0 ? Math.max(0, Math.min(1, mine.v / best.v)) : 1;
-  return { ...base, best: best.aim ? label(best.aim) : label(aim), credit, p: mine.p, bestP: best.p };
+  const bestLabel = best.aim ? label(best.aim) : label(aim);
+  if (best.p < NO_FINISH_NOW) {
+    // Nothing finishes this visit: what counts is the finish the dart leaves (v is then only the next-visit term).
+    const leaveOf = (s: Segment) => { const r = applyDart(cur.remaining, s, cfg.outRule); return r.kind === 'continue' ? r.remaining : null; };
+    return { ...base, best: bestLabel, credit, next: mine.v / NEXT_VISIT_WEIGHT, bestNext: best.v / NEXT_VISIT_WEIGHT, leave: leaveOf(aim), bestLeave: best.aim ? leaveOf(best.aim) : null };
+  }
+  return { ...base, best: bestLabel, credit, p: mine.p, bestP: best.p };
 }
 
 export type CheckoutDrill = Omit<GameMode<CheckoutDrillConfig, CheckoutDrillState, DrillEvent>, 'summary'> & {

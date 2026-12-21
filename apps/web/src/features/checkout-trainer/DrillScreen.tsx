@@ -167,11 +167,26 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
 }
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
+/** Two percentages that differ: one decimal when whole percents would read the same. */
+const pcts = (a: number, b: number): [string, string] => {
+  if (pct(a) !== pct(b)) return [pct(a), pct(b)];
+  const one = (p: number) => `${(p * 100).toFixed(1)}%`;
+  return [one(a), one(b)];
+};
 
 /** How an aim compares with the best one: "best aim" or "Better: D10 (42% vs 30%)". */
 function aimVerdict(d: AimDecision): string {
   if (d.credit >= BEST_AIM) return 'best aim';
-  if (d.p !== undefined && d.bestP !== undefined) return `Better: ${d.best} (${pct(d.bestP)} vs ${pct(d.p)} to finish)`;
+  if (d.next !== undefined && d.bestNext !== undefined) {
+    // No finish this visit: compare the finish each aim leaves.
+    const why = d.bestLeave == null ? '' : d.bestLeave === d.leave ? `, same ${d.bestLeave} leave, safer misses` : `, leaves ${d.bestLeave}`;
+    const [a, b] = pcts(d.bestNext, d.next);
+    return `Better: ${d.best}${why} (${a} vs ${b} to finish next visit)`;
+  }
+  if (d.p !== undefined && d.bestP !== undefined) {
+    const [a, b] = pcts(d.bestP, d.p);
+    return a === b ? `Better: ${d.best} (same ${a} to finish, a better leave after a miss)` : `Better: ${d.best} (${a} vs ${b} to finish)`;
+  }
   if (d.visits !== undefined && d.bestVisits !== undefined) return `Better: ${d.best} (${d.bestVisits.toFixed(2)} vs ${d.visits.toFixed(2)} visits)`;
   return `Better: ${d.best}`;
 }

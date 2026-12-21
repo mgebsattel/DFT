@@ -121,4 +121,19 @@ describe('Phase 20 – simulated checkouts', () => {
     expect(parseSegment(simulatedDart(st, label(T(20))))).not.toBeNull();
     expect(parseSegment(simulatedDart(st, label(S(5))))).not.toBeNull();
   });
+
+  it('with no finish this visit, compares aims by the finish they leave (not 0% vs 0%)', () => {
+    const cfg = sim({ rounds: 1, source: { kind: 'fixed', score: 58 }, dartsPerVisit: 1 }); // one dart from 58: nothing finishes
+    const st = replay(checkoutDrill, cfg, [{ type: 'dart', hit: 'S10', aim: 'T6' }] as DrillEvent[]);
+    const d = st.history[0]!.decisions![0]!;
+    expect(d.p).toBeUndefined();
+    expect(d.next).toBeGreaterThan(0);
+    expect(d.bestNext).toBeGreaterThan(d.next!);
+    expect(d.credit).toBeLessThan(BEST_AIM);
+    expect(d.leave).toBe(40);
+    expect(d.bestLeave).not.toBeNull();
+    // A finishable spot keeps the this-visit comparison.
+    const fin = replay(checkoutDrill, sim({ rounds: 1, source: { kind: 'fixed', score: 40 } }), [{ type: 'dart', hit: 'S20', aim: 'S20' }] as DrillEvent[]);
+    expect(fin.history[0]?.decisions?.[0]?.p ?? fin.current?.decisions?.[0]?.p).toBeGreaterThan(0);
+  });
 });
