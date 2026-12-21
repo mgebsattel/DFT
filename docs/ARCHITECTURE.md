@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–24 are built; what each one delivered is in its status section (§14, §16–§39).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–25 are built; what each one delivered is in its status section (§14, §16–§40).
 
 ## 1. Goals
 
@@ -294,6 +294,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **22 – Your board** ✅ | `#/board`: for each target, your average miss (line), spread as a 50% ellipse with its real shape and tilt, and a sentence ("T20: you land 6 mm low, 4 mm left"); all targets on one board or one zoomed in; period and mode filters |
 | **23 – Visit and dart breakdown** ✅ | `#/visits`: scoring visits in bands (under 26 … 180) with average, median and spread, points per dart, and hit rate of the 1st, 2nd and 3rd dart against what your scatter predicts, with a fade verdict |
 | **24 – Session curve** ✅ | `#/curve`: hit rate against prediction by darts into a sitting (1–9, 10–30, 31–60, 61–100, 101–150, 151+), warm-up and tiredness verdicts, a suggested session length in darts and minutes |
+| **25 – CSV export** ✅ | History: "Darts (CSV)" (one row per thrown dart: aim, hit, on target, points, predicted, landing spot) and "Sessions (CSV)" (one row per session: darts, hit rate against prediction, minutes, result) |
 
 ## 13. Key design decisions (summary)
 
@@ -912,4 +913,21 @@ questions: `docs/PHASE-8-PLAN.md`.
   - few darts, period and sim filters.
 
   `apps/web/test/phase-24-ui.test.tsx` (1).
+
+## 40. Phase 25 status (2026-12-22)
+
+**CSV export** (History, next to Export / Import; logic in `packages/modes/src/export/csv.ts`).
+
+- **`toCsv(rows)`:** RFC 4180. Comma separated, dot decimals, CRLF line ends, and cells quoted only when they hold a comma, quote or line break. Booleans are written as 1/0, and null as an empty cell.
+- **`dartsCsv(sessions, { model, dayOf, timeOf, profileOf? })`:** one row per thrown dart (`thrownDarts`), oldest session first. Quiz rounds and simulated darts were never thrown, so they stay out.
+  - Columns: session, date, time, mode, dart (in session), visit, dart_in_visit, aim, hit, on_target (blank without an aim), points, predicted (`model.p(aim, aim)`, 3 decimals), x_mm and y_mm (board input only, 1 decimal).
+- **`sessionsCsv(sessions, { …, describe?, result? })`:** one row per session.
+  - Columns: session, date, time, mode, description, finished, minutes, darts, aimed, on_target, hit_rate, predicted and result.
+  - The web app passes in History's own description and result text.
+- **`profileOf`** adds a first "profile" column. The app uses it when "Export all profiles" is ticked.
+- **Web.** The buttons "Darts (CSV)" and "Sessions (CSV)" download `dft-darts-<date>.csv` and `dft-sessions-<date>.csv`.
+  - Each file starts with a UTF-8 byte-order mark so Excel reads "–" and "Ø".
+  - The measure is the plain `modelOf(settings)`, and the date and time are local.
+- **Specs.** `tests/roadmap/phase-25-csv.test.ts` (4): quoting, dart rows, exclusions with the profile column, and session rows. `apps/web/test/phase-25-ui.test.tsx` (1).
+- **Known limitation:** German-locale Excel expects semicolons when a file is opened by double-click. Import it with Data → From Text/CSV, or open it in Numbers or Google Sheets.
 

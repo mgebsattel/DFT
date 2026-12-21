@@ -7,7 +7,10 @@ import { useProfiles } from '../../app/profiles';
 import { navigate } from '../../app/router';
 import { describeConfig } from '../checkout-trainer/describe';
 import { describeSetupConfig } from '../setup-trainer/SetupTrainer';
-import { MODE_REGISTRY, type SetupDrillConfig, type X01Config } from '@dft/modes';
+import { MODE_REGISTRY, dartsCsv, sessionsCsv, type DatedSession, type SetupDrillConfig, type X01Config } from '@dft/modes';
+import { useSettings } from '../../app/profile';
+import { modelOf } from '../../app/plan';
+import { dayOf } from '../../app/progress';
 import { exportBundle, importBundle } from '@dft/storage';
 
 type Row = SessionRecord<CheckoutDrillConfig, unknown, CheckoutDrillSummary>;
@@ -105,6 +108,30 @@ function Transfer({ onImported }: { onImported(): void }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setMsg(`Exported ${bundle.sessions.length} session${bundle.sessions.length === 1 ? '' : 's'}.`);
   }
+  const [settings] = useSettings();
+  /** Spreadsheet export (phase 25): this profile's sessions, or everyone's with a profile column. */
+  async function doCsv(kind: 'darts' | 'sessions') {
+    if (!settings) return;
+    const rows = (await (everyone ? all.sessions : repos.sessions).list()) as (Row & DatedSession)[];
+    const names = new Map(profiles.map((p) => [p.id, p.name]));
+    const timeOf = (ts: number) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const o = {
+      model: modelOf(settings), dayOf, timeOf,
+      ...(everyone ? { profileOf: (s: DatedSession) => names.get((s as Row).profileId ?? profiles[0]?.id ?? '') ?? '' } : {}),
+    };
+    const csv = kind === 'darts'
+      ? dartsCsv(rows, o)
+      : sessionsCsv(rows, { ...o, describe: (s) => describeSession(s as Row), result: (s) => scoreText(s as Row) });
+    // The byte-order mark tells Excel the file is UTF-8 (en dashes, "Ø").
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dft-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const n = csv.trimEnd().split('\r\n').length - 1;
+    setMsg(`Exported ${n} ${kind === 'darts' ? `dart${n === 1 ? '' : 's'}` : `session${n === 1 ? '' : 's'}`} as CSV.`);
+  }
   async function doImport(file: File) {
     try {
       // Merge against every profile's sessions (a scoped view would miss other profiles' copies), keep each
@@ -126,6 +153,11 @@ function Transfer({ onImported }: { onImported(): void }) {
           Import
           <input type="file" accept="application/json,.json" aria-label="Import" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = ''; }} />
         </label>
+      </div>
+      <div className="row">
+        <span className="muted small">Spreadsheet:</span>
+        <button type="button" className="small" onClick={() => void doCsv('darts')}>Darts (CSV)</button>
+        <button type="button" className="small" onClick={() => void doCsv('sessions')}>Sessions (CSV)</button>
       </div>
       {profiles.length > 1 && (
         <label className="check small"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Export all profiles (otherwise only {active.name})</label>

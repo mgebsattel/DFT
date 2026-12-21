@@ -64,6 +64,7 @@ starts online. The version stamp is at the bottom of the Strategy page.
 **Your data stays on the device.** Phone and computer don't share sessions or settings.
 - **Back up** from the reminder on the home or Play page. On iPhone, use Save to Files / iCloud Drive.
 - **Move data** with History → Export / Import.
+- **Spreadsheets:** History → "Darts (CSV)" (every thrown dart with aim, hit, points, prediction and landing spot) and "Sessions (CSV)" (one row per session).
 - **On iPhone, use the home-screen app** rather than the Safari tab: Safari may clear data of websites that
   aren't opened for a few weeks. Deleting the home-screen app deletes its data too.
 
@@ -121,7 +122,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–24) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–25) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

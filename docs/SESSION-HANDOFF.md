@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-17)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§39.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§40.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 304 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–24 done, phase 5 is
+- **Checks:** 309 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–25 done, phase 5 is
   13/14 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -92,6 +92,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 22 | Your board (`#/board`): per target, average miss and a 50% spread ellipse with its real shape, in words too; period and mode filters (§37) |
 | 23 | Visits and darts (`#/visits`): visit-score bands, points per dart, 1st/2nd/3rd dart against prediction with a fade verdict (§38) |
 | 24 | Session curve (`#/curve`): hit rate against prediction by darts into a sitting, warm-up and tiredness, suggested session length (§39) |
+| 25 | CSV export (History): darts and sessions as spreadsheets (§40) |
 
 ### Notes on recent work
 
@@ -138,15 +139,15 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ### Suggested next (offered to the user, not yet agreed)
 
-Recommended next: CSV export. The user picks one; build it as the next phase (specs first).
+All five suggestions from this list are built. Ask the user for the next goal, or pick from "Other ideas" below.
 
 1. ~~Compare two periods~~: built as phase 21.
 2. ~~Your board~~: built as phase 22.
 3. ~~Visit and dart breakdown~~: built as phase 23.
 4. ~~Session curve~~: built as phase 24.
-5. **CSV export.** Darts, visits and sessions as a spreadsheet for your own analysis (History, next to Export / Import).
+5. ~~CSV export~~: built as phase 25.
 
-Already built from the same list (2026-12-17): routes from your doubles (15), finish map (16), trend charts (17), session cache (18), compare two periods (21), your board (22), visit and dart breakdown (23), session curve (24). Simulated checkouts (20) came from the user's own request. Press and drag on the board (19) came from the user's feedback on zoom-to-tap.
+Already built from the same list (2026-12-17): routes from your doubles (15), finish map (16), trend charts (17), session cache (18), compare two periods (21), your board (22), visit and dart breakdown (23), session curve (24), CSV export (25). Simulated checkouts (20) came from the user's own request. Press and drag on the board (19) came from the user's feedback on zoom-to-tap.
 
 ### Other ideas (not agreed yet)
 

@@ -24,5 +24,6 @@ export * from './progress/trends';
 export * from './progress/compare';
 export * from './analysis/visits';
 export * from './analysis/curve';
+export * from './export/csv';
 export * from './session-cache';
 export * from './simulate';
