@@ -144,6 +144,10 @@ function InsightsLink() {
         <strong>Visits and darts →</strong>
         <span className="muted small">How your scoring visits spread (26, 41, 60, 100+), and whether your third dart holds up.</span>
       </a>
+      <a className="insights-link card" href="#/curve">
+        <strong>Session curve →</strong>
+        <span className="muted small">How your darts hold up through a practice: warm-up, tiredness and a session length that suits you.</span>
+      </a>
       <a className="insights-link card" href="#/compare">
         <strong>Compare two periods →</strong>
         <span className="muted small">Is your training working? Last month against the one before, with whether each change is more than chance.</span>

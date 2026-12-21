@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–23 are built; what each one delivered is in its status section (§14, §16–§38).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–24 are built; what each one delivered is in its status section (§14, §16–§39).
 
 ## 1. Goals
 
@@ -293,6 +293,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **21 – Compare two periods** ✅ | `#/compare`: scoring average, doubles, checkouts and scatter in an earlier period against a recent one, with the change and whether it is more than chance; doubles and checkouts judged against what your scatter predicts for what you played |
 | **22 – Your board** ✅ | `#/board`: for each target, your average miss (line), spread as a 50% ellipse with its real shape and tilt, and a sentence ("T20: you land 6 mm low, 4 mm left"); all targets on one board or one zoomed in; period and mode filters |
 | **23 – Visit and dart breakdown** ✅ | `#/visits`: scoring visits in bands (under 26 … 180) with average, median and spread, points per dart, and hit rate of the 1st, 2nd and 3rd dart against what your scatter predicts, with a fade verdict |
+| **24 – Session curve** ✅ | `#/curve`: hit rate against prediction by darts into a sitting (1–9, 10–30, 31–60, 61–100, 101–150, 151+), warm-up and tiredness verdicts, a suggested session length in darts and minutes |
 
 ## 13. Key design decisions (summary)
 
@@ -886,4 +887,29 @@ questions: `docs/PHASE-8-PLAN.md`.
   - too few darts, period and sim filters.
 
   `apps/web/test/phase-23-ui.test.tsx` (1).
+
+## 39. Phase 24 status (2026-12-21)
+
+**Session curve** (`#/curve`, `apps/web/src/features/curve/Curve.tsx`; logic in `packages/modes/src/analysis/curve.ts`).
+
+- **`sessionCurve(sessions, { model, dayOf, period })`.**
+  - **Sittings:** sessions on the same day that start less than `SITTING_GAP_MIN` (30) minutes after the previous one ended are one sitting. A warm-up round followed by checkout drills therefore counts as one practice.
+  - **Dart numbering:** darts come from `thrownDarts` in throw order, so simulated darts stay out. Every thrown dart counts toward the dart number, but only aimed darts are scored.
+  - **Stretches:** 1–9, 10–30, 31–60, 61–100, 101–150 and 151+. Each has its hit rate, the rate your scatter predicts for the same targets (`model.p(aim, aim)`), the residual and the sittings that reached it.
+  - **Warm-up:** the residual of darts 10–30 against darts 1–9, a z-test as in phases 21 and 23 (`CURVE_Z` = 1.96). The verdict is `warms-up`, `ready` or `few`, and each stretch needs `CURVE_MIN_DARTS` = 30.
+  - **Tiredness:** the first judged stretch that is clearly below the best judged stretch before it (z ≤ −1.96). The verdict is `tires` (with `dropFrom` and `drop`), `holds` (with `upTo`) or `few`.
+  - **`suggestedDarts`** = `dropFrom` − 1.
+  - **`secondsPerDart`:** the median over sittings of 18 darts or more, from session start and end times (breaks inside a sitting included). It turns darts into minutes.
+- **The page:**
+  - Period filter.
+  - A table with a diverging bar per stretch, centred on "as predicted", in green above and gold below. Hit, predicted and dart count are written out, and stretches under 30 darts are greyed out.
+  - Warm-up and session-length verdicts in words. Link from Stats.
+- **Specs.** `tests/roadmap/phase-24-curve.test.ts` (5):
+  - stretches;
+  - sittings joined across a short break;
+  - warm-up;
+  - tiredness with the suggested length and pace;
+  - few darts, period and sim filters.
+
+  `apps/web/test/phase-24-ui.test.tsx` (1).
 
