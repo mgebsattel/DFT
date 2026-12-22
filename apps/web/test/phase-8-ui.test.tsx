@@ -142,9 +142,13 @@ describe('Phase 8 – where your darts land, in the app', () => {
   it('lets you say what you aimed at in X01 and shows what your choices cost after the game', async () => {
     const { user, repos } = setup();
     await startX01(user, 32);
-    // The suggested aim is the default for each dart.
+    // The suggested aim is the default for each dart. It shows once, in the hint, with the aim row in the same box.
     const aimRow = await screen.findByRole('group', { name: 'Aimed at' });
-    expect(await within(aimRow).findByText('D16', {}, { timeout: 4000 })).toBeInTheDocument();
+    const hint = screen.getByRole('status', { name: 'Hint' });
+    expect(await within(hint).findByText('D16', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(hint.parentElement).toBe(aimRow.parentElement);
+    expect(within(aimRow).queryByText('D16')).not.toBeInTheDocument();
+    expect(within(aimRow).getByText('Went for something else?')).toBeInTheDocument();
     // You went for S20 instead: pick it, then enter where the dart landed.
     await user.click(within(aimRow).getByRole('button', { name: 'Change aim' }));
     expect(screen.getByRole('status', { name: 'Pick your aim' })).toBeInTheDocument();
@@ -153,7 +157,8 @@ describe('Phase 8 – where your darts land, in the app', () => {
     await user.click(screen.getByRole('button', { name: 'S16' }));
     expect(await screen.findByLabelText('You: 16 left')).toBeInTheDocument();
     // Next dart: back to the suggestion (D8), with your last own aim one tap away.
-    expect(await within(aimRow).findByText('D8', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await within(screen.getByRole('status', { name: 'Hint' })).findByText('D8', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Aimed at' })).getByRole('button', { name: 'Aim S20' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Double' }));
     await user.click(screen.getByRole('button', { name: 'D8' }));
     expect(await screen.findByRole('heading', { name: 'You win!' })).toBeInTheDocument();

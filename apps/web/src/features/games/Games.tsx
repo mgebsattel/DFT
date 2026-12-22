@@ -318,9 +318,14 @@ function useWarmLegEngine(state: X01State | null) {
  * What you aimed at for the next dart: the suggestion unless you change it. "Change aim" makes the next pad or
  * board input name the aim instead of a landing; your last own aim stays one tap away.
  */
-function AimRow(p: { aim?: string; own: boolean; suggested?: string; lastOwn: string | null; picking: boolean; onPick(): void; onCancel(): void; onUse(aim: string): void }) {
+/**
+ * What the next dart is aimed at. It sits in the hint box under the route: there the suggestion is already shown, so
+ * only your own aim gets a chip (`inHint`). Without hints it is its own box and names the suggestion too.
+ */
+function AimRow(p: { aim?: string; own: boolean; suggested?: string; lastOwn: string | null; picking: boolean; inHint: boolean; onPick(): void; onCancel(): void; onUse(aim: string): void }) {
+  const repeat = p.inHint && !p.own && !!p.aim && p.aim === p.suggested;
   return (
-    <div className="plan aim-row" role="group" aria-label="Aimed at">
+    <div className={`aim-row ${p.inHint ? '' : 'plan'}`} role="group" aria-label="Aimed at">
       {p.picking ? (
         <div className="row spread grow" role="status" aria-label="Pick your aim">
           <span className="small">Tap the target you went for</span>
@@ -328,9 +333,13 @@ function AimRow(p: { aim?: string; own: boolean; suggested?: string; lastOwn: st
         </div>
       ) : (
         <>
-          <span className="muted small">Aimed at</span>
-          {p.aim ? <span className={`chip ${p.own ? 'own' : ''}`}>{p.aim}</span> : <span className="muted small">…</span>}
-          <span className="muted small">{p.own ? 'yours' : p.aim ? 'suggested' : ''}</span>
+          {repeat ? <span className="muted small">Went for something else?</span> : (
+            <>
+              <span className="muted small">{p.own ? 'Your aim' : 'Aimed at'}</span>
+              {p.aim ? <span className={`chip ${p.own ? 'own' : ''}`}>{p.aim}</span> : <span className="muted small">…</span>}
+              {!p.own && p.aim && <span className="muted small">suggested</span>}
+            </>
+          )}
           {p.lastOwn && p.lastOwn !== p.aim && (
             <button type="button" className="ghost small" aria-label={`Aim ${p.lastOwn}`} onClick={() => p.onUse(p.lastOwn!)}>{p.lastOwn}</button>
           )}
@@ -411,6 +420,9 @@ function X01Screen({ id }: { id: string }) {
   if (session === undefined) return <Loading />;
   if (!session || !state) return <Missing />;
   const cfg = state.config;
+  // The hint and your aim share one box (the aim row only while you enter single darts).
+  const showHint = cfg.hints && !!hint;
+  const showAim = !botTurn && state.players[state.current]!.opened && !(entry === 'total' && canEnterTotal(state));
   const avg = (i: number) => {
     const v = state.visits.filter((x) => x.player === i);
     const d = v.reduce((n, x) => n + dartsIn(x), 0);
@@ -442,14 +454,26 @@ function X01Screen({ id }: { id: string }) {
             <span className="muted small">{state.players[state.current]!.name} · dart {state.visit.darts.length + 1}</span>
             <RouteChips route={state.visit.darts} size="sm" placeholder="–" />
           </div>
-          {hint === 'pending' ? (
-            cfg.hints && <div className="plan" role="status" aria-label="Hint"><span className="muted small">…</span></div>
-          ) : hint && cfg.hints && (
-            <div className="plan" role="status" aria-label="Hint">
-              {hint.kind === 'checkout' && <><span className="muted small">Checkout</span><RouteChips route={hint.route} /></>}
-              {hint.kind === 'setup' && <><span className="muted small">Aim</span><RouteChips route={hint.route} /><span className="muted small">→ {hint.leave}{hint.visits ? ` · ~${hint.visits.toFixed(1)} visits` : ''}</span></>}
-              {hint.kind === 'score' && <span className="muted small">{state.players[state.current]!.opened ? 'Score as much as you can' : `Get in: hit a ${cfg.inRule === 'double' ? 'double' : 'double or treble'}`}</span>}
-              {hint.kind !== 'score' && <a className="small" href={`#/explore/${state.players[state.current]!.remaining}`}>Why?</a>}
+          {(showHint || showAim) && (
+            <div className={showHint ? 'plan aim-panel' : 'aim-panel solo'}>
+              {showHint && (hint === 'pending' ? (
+                <div className="aim-panel-row" role="status" aria-label="Hint"><span className="muted small">…</span></div>
+              ) : hint && (
+                <div className="aim-panel-row" role="status" aria-label="Hint">
+                  {hint.kind === 'checkout' && <><span className="muted small">Checkout</span><RouteChips route={hint.route} /></>}
+                  {hint.kind === 'setup' && <><span className="muted small">Aim</span><RouteChips route={hint.route} /><span className="muted small">→ {hint.leave}{hint.visits ? ` · ~${hint.visits.toFixed(1)} visits` : ''}</span></>}
+                  {hint.kind === 'score' && <span className="muted small">{state.players[state.current]!.opened ? 'Score as much as you can' : `Get in: hit a ${cfg.inRule === 'double' ? 'double' : 'double or treble'}`}</span>}
+                  {hint.kind !== 'score' && <a className="small" href={`#/explore/${state.players[state.current]!.remaining}`}>Why?</a>}
+                </div>
+              ))}
+              {showAim && (
+                <AimRow
+                  aim={aim} own={!!ownAim} suggested={suggested} lastOwn={lastOwn} picking={picking}
+                  inHint={showHint && !!hint && hint !== 'pending' && hint.kind !== 'score'}
+                  onPick={() => setPicking(true)} onCancel={() => setPicking(false)}
+                  onUse={(a) => { setOwnAim(a === suggested ? null : a); setPicking(false); }}
+                />
+              )}
             </div>
           )}
           <div className="segmented small entry-toggle" role="radiogroup" aria-label="Enter">
@@ -472,13 +496,6 @@ function X01Screen({ id }: { id: string }) {
                 <p className="muted small">
                   {state.visit.darts.length ? 'Finish this visit dart by dart.' : `Get in with a ${cfg.inRule === 'double' ? 'double' : 'double or treble'} dart by dart first.`}
                 </p>
-              )}
-              {!botTurn && state.players[state.current]!.opened && (
-                <AimRow
-                  aim={aim} own={!!ownAim} suggested={suggested} lastOwn={lastOwn} picking={picking}
-                  onPick={() => setPicking(true)} onCancel={() => setPicking(false)}
-                  onUse={(a) => { setOwnAim(a === suggested ? null : a); setPicking(false); }}
-                />
               )}
               <DartInput
                 disabled={botTurn}

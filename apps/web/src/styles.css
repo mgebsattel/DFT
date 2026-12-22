@@ -353,7 +353,7 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .rounds-field { align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 
 /* Phase 8: visit totals and your throw */
-.entry-toggle { justify-self: center; }
+.entry-toggle { margin-bottom: 0.8rem; }
 .total-pad { display: grid; gap: 0.6rem; }
 .total-display { font-size: 2.6rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .total-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
@@ -383,7 +383,13 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .dartboard svg [role='button']:focus, .dartboard svg [role='button']:focus-visible { outline: none; }
 .zoom-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
 .zoom-toggle { justify-self: center; }
-.aim-row { flex-wrap: wrap; gap: 0.4rem; }
+.aim-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.4rem; }
+/* X01: the hint and your aim in one box, the aim under a thin line. */
+.aim-panel { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.aim-panel-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.6rem; padding: 0.5rem 0.7rem; }
+.aim-panel .aim-row { padding: 0.45rem 0.7rem; }
+.aim-panel .aim-panel-row + .aim-row { border-top: 1px solid var(--line); }
+.aim-panel.solo { margin-bottom: 0.8rem; }
 .aim-row .chip { font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid var(--accent); }
 .aim-row .chip.own { background: var(--accent); color: #0f1714; }
 .aim-row .grow { flex: 1; align-items: center; }
