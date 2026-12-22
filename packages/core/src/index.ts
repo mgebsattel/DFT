@@ -27,6 +27,7 @@ export * from './strategy/setup';
 export * from './probability/geometry';
 export * from './probability/throw-model';
 export * from './probability/checkout-dp';
+export * from './probability/aim-map';
 export * from './probability/explain';
 export * from './probability/leg';
 export * from './probability/scoring';

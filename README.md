@@ -44,6 +44,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Finish map:** every finish 2–170, coloured by how often you check it out compared with your scatter (or how well you know the route). Tap a finish or a row to practise it.
 - **Trends:** week-by-week charts of training days, scoring average, doubles, checkout rate (against your scatter) and your 121 high, with your goals drawn in.
 - **Your board:** for each target, where your darts land: your average miss and your spread as an ellipse with its real shape, plus a sentence like "T20: you land 6 mm low, 4 mm left". All targets at once or one zoomed in, by period and mode.
+- **Where to aim:** the board coloured by what each spot is worth with your scatter, for points or for any finish, with your best spot marked.
 - **Session curve:** how your darts hold up through a practice, against what your scatter predicts: whether you need a warm-up, when you tire, and a session length that suits you.
 - **Visits and darts:** how your scoring visits spread (under 26 to 180), points per dart, and whether your third dart fades, measured against what your scatter predicts for the targets.
 - **Compare two periods:** last 30 days against the 30 before (or any dates) for scoring, doubles, checkouts and scatter, with whether each change is more than chance. Doubles and checkouts are judged against what your scatter predicts for what you played, so an easier mix doesn't count as progress.
@@ -122,7 +123,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–25) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–26) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

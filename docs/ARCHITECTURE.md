@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–25 are built; what each one delivered is in its status section (§14, §16–§40).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–26 are built; what each one delivered is in its status section (§14, §16–§41).
 
 ## 1. Goals
 
@@ -295,6 +295,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **23 – Visit and dart breakdown** ✅ | `#/visits`: scoring visits in bands (under 26 … 180) with average, median and spread, points per dart, and hit rate of the 1st, 2nd and 3rd dart against what your scatter predicts, with a fade verdict |
 | **24 – Session curve** ✅ | `#/curve`: hit rate against prediction by darts into a sitting (1–9, 10–30, 31–60, 61–100, 101–150, 151+), warm-up and tiredness verdicts, a suggested session length in darts and minutes |
 | **25 – CSV export** ✅ | History: "Darts (CSV)" (one row per thrown dart: aim, hit, on target, points, predicted, landing spot) and "Sessions (CSV)" (one row per session: darts, hit rate against prediction, minutes, result) |
+| **26 – Where to aim map** ✅ | `#/aim`: the board coloured by what a dart aimed at each spot is worth with your scatter (points per dart, or the chance to check out a score with 1–3 darts), the best spot, a tap readout and the best targets |
 
 ## 13. Key design decisions (summary)
 
@@ -930,4 +931,34 @@ questions: `docs/PHASE-8-PLAN.md`.
   - The measure is the plain `modelOf(settings)`, and the date and time are local.
 - **Specs.** `tests/roadmap/phase-25-csv.test.ts` (4): quoting, dart rows, exclusions with the profile column, and session rows. `apps/web/test/phase-25-ui.test.tsx` (1).
 - **Known limitation:** German-locale Excel expects semicolons when a file is opened by double-click. Import it with Data → From Text/CSV, or open it in Numbers or Google Sheets.
+
+## 41. Phase 26 status (2026-12-22)
+
+**Where to aim map** (`#/aim`, `apps/web/src/features/aim/AimMap.tsx`; logic in `packages/core/src/probability/aim-map.ts`).
+
+- **`aimMap(spec, valueOf)`:** the value of every aim point on the board (2 mm grid, within the double ring) for any value of a landing segment.
+  - **How it is computed:**
+    - The landing value is rasterised (2×2 samples per cell) over the board plus a margin of 3.5σ and the bias.
+    - The raster is blurred with the throw's Gaussian in two separable passes (sx across, sy up and down), since `ThrowSpec` is axis-aligned.
+    - It is read back bilinearly at aim + bias.
+  - **Best spot:** the grid maximum, refined to 0.25 mm around it.
+  - **Speed:** about 20–70 ms, from ±7 to ±30 mm.
+  - **Accuracy:** matches `expectedPoints` at the targets to within about 0.5 point.
+- **`pointsAimMap(spec)`:** points per dart.
+- **`checkoutAimMap(model, score, darts, outRule)`:** P(checkout this visit), aiming the first dart at the point. After that the solver plays best (`checkoutSolver.state(…).p`). A finish is worth 1 and a bust 0.
+  - Measured doubles (`personalModel`) only enter through the later darts, because the map's own dart uses the scatter `spec`.
+- **The page:**
+  - **Map:** Points or Finish (score plus 1, 2 or 3 darts). The heat map comes from a canvas image under the wires and numbers, on a sequential single-hue amber ramp (dark to bright) with a legend.
+  - **Markers:** ✕ for the best spot and ○ for the usual aim (the middle of T20 for points, the engine's best target for a finish).
+  - **Readout:** tapping or dragging shows "Aim here (in S20): 5% to check out".
+  - **Best spot sentence:** compares the best spot with the middle of the usual target, and notes the bias when it is 3 mm or more.
+  - **Best targets:** a table of the six best targets, which doubles as the table view.
+  - **Link** from Stats.
+- **Specs.** `tests/roadmap/phase-26-aim.test.ts` (4):
+  - points against the model;
+  - T20 for a tight throw and the lower left for a wide one;
+  - the bias shift;
+  - checkout maps.
+
+  `apps/web/test/phase-26-ui.test.tsx` (1).
 

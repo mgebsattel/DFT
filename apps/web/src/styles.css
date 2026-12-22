@@ -629,6 +629,18 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 .fade-verdict.improves { border-left: 3px solid var(--accent); padding-left: 0.5rem; }
 .curve-table td:nth-child(3), .curve-table td:nth-child(4), .curve-table td:nth-child(5) { text-align: right; }
 .curve-table tr.few { opacity: 0.55; }
+.aim-map svg { width: 100%; max-width: 480px; display: block; margin: 0 auto; touch-action: none; }
+.aim-wires circle, .aim-wires line { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.aim-ref { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.aim-best path { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.aim-best path.halo { stroke: #111; stroke-width: 6; }
+.aim-probe { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.aim-legend { display: flex; align-items: center; gap: 0.5rem; justify-content: center; font-size: 0.8rem; color: var(--muted, #9aa); margin: 0.4rem 0; font-variant-numeric: tabular-nums; }
+.aim-ramp { display: inline-block; width: 8rem; height: 10px; border-radius: 4px; }
+.aim-readout { text-align: center; min-height: 1.4em; }
+.aim-finish { gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.field-inline { display: inline-flex; gap: 0.4rem; align-items: center; }
+.field-inline input { width: 4.5rem; }
 .curve-table th, .curve-table td { padding: 0.25rem 0.3rem; }
 .diverge-bar { width: 30%; min-width: 4rem; position: relative; }
 .diverge-bar::before { content: ''; position: absolute; left: 50%; top: 2px; bottom: 2px; border-left: 1px solid var(--muted, #9aa); }

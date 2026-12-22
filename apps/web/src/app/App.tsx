@@ -22,6 +22,7 @@ import { Compare } from '../features/compare/Compare';
 import { YourBoard } from '../features/board/YourBoard';
 import { Visits } from '../features/visits/Visits';
 import { Curve } from '../features/curve/Curve';
+import { AimMap } from '../features/aim/AimMap';
 import { navigate, useRoute } from './router';
 import { useAutoCalibration } from './autoCalibrate';
 import { useEffect } from 'react';
@@ -62,6 +63,7 @@ export function App({ repos }: { repos: Repositories }) {
     case 'board': content = <YourBoard />; break;
     case 'visits': content = <Visits />; break;
     case 'curve': content = <Curve />; break;
+    case 'aim': content = <AimMap />; break;
     default: content = <Home />;
   }
   return (
@@ -76,7 +78,7 @@ export function App({ repos }: { repos: Repositories }) {
           <nav>
             <a href="#/play" className={['train', 'session', 'setup-train', 'setup', 'play', 'game'].includes(page) ? 'active' : ''}>Play</a>
             <a href="#/explore" className={page === 'explore' ? 'active' : ''}>Explore</a>
-            <a href="#/stats" className={page === 'stats' || page === 'insights' || page === 'finishes' || page === 'trends' || page === 'compare' || page === 'board' || page === 'visits' || page === 'curve' ? 'active' : ''}>Stats</a>
+            <a href="#/stats" className={page === 'stats' || page === 'insights' || page === 'finishes' || page === 'trends' || page === 'compare' || page === 'board' || page === 'visits' || page === 'curve' || page === 'aim' ? 'active' : ''}>Stats</a>
             <a href="#/history" className={page === 'history' ? 'active' : ''}>History</a>
             <a href="#/strategy" className={page === 'strategy' ? 'active' : ''} aria-label="Strategy" title="Your strategy">⚙</a>
           </nav>

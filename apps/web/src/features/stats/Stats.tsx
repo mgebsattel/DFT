@@ -148,6 +148,10 @@ function InsightsLink() {
         <strong>Session curve →</strong>
         <span className="muted small">How your darts hold up through a practice: warm-up, tiredness and a session length that suits you.</span>
       </a>
+      <a className="insights-link card" href="#/aim">
+        <strong>Where to aim →</strong>
+        <span className="muted small">The board coloured by what each spot is worth with your scatter: for points, or for any finish.</span>
+      </a>
       <a className="insights-link card" href="#/compare">
         <strong>Compare two periods →</strong>
         <span className="muted small">Is your training working? Last month against the one before, with whether each change is more than chance.</span>
