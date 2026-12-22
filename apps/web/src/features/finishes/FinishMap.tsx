@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { bestRoute, label } from '@dft/core';
 import {
-  DEFAULT_DRILL_CONFIG, finishMap, mapPracticeWeights, mapRange, type FinishCell, type MapRange, type MapVerdict, type QuizVerdict,
+  DEFAULT_DRILL_CONFIG, mapPracticeWeights, mapRange, type FinishCell, type MapRange, type MapVerdict, type QuizVerdict,
 } from '@dft/modes';
 import { useRepos } from '../../app/repos';
 import { optionsFromSettings, useSettings } from '../../app/profile';
-import { modelOf } from '../../app/plan';
+import { runAnalysis } from '../../app/analysis';
+import { insightSessions } from '../insights/run';
 import { useSessions } from '../../app/progress';
 import { RouteChips } from '../../components/RouteChips';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
@@ -44,7 +45,18 @@ export function FinishMap() {
   const detail = useRef<HTMLDivElement>(null);
   // On a phone the details sit below the grid: bring them into view.
   useEffect(() => { if (sel) detail.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); }, [sel]);
-  const cells = useMemo(() => (settings && sessions ? finishMap(sessions, modelOf(settings)) : null), [settings, sessions]);
+  // Replays every session and solves every finish: in a worker. The old map stays up while a new one is worked out.
+  const [cells, setCells] = useState<FinishCell[] | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const sigma = settings?.throwSigma, spec = settings?.throwSpec ?? null;
+  useEffect(() => {
+    if (sigma === undefined || !sessions) return;
+    let live = true;
+    runAnalysis('finishMap', { sessions: insightSessions(sessions), sigma, spec })
+      .then((c) => { if (live) setCells(c); }, (e: Error) => { if (live) setError(e); });
+    return () => { live = false; };
+  }, [sigma, JSON.stringify(spec), sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (error) throw error; // shown by the page's ErrorBoundary
 
   if (!cells || !settings) return <div className="page"><p className="muted">Loading…</p></div>;
   const at = (n: number) => cells[n - 2];

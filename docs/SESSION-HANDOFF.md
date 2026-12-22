@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-22)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§46.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§47.
 
 ## What DFT is
 
@@ -28,7 +28,7 @@ describes it for users.
 | `packages/core` | Board, segments, route search, heuristic evaluators, explainer, set-up advisor (`setup.ts`), probability engine (`probability/`: geometry, throw models incl. elliptical scatter, checkout DP, leg engine `leg.ts`) |
 | `packages/modes` | Game modes as plugins (event-sourced: config + events, replayed): checkout drill, set-up drill, X01 (+ computer opponent `x01/bot.ts`, `x01/stats.ts`), Around the Clock, Bob's 27, Cricket, 121, scoring; calibration; insights (`insights/insights.ts`); doubles report and ratios (`analysis/doubles.ts`); training plan (`training/plan.ts`); goals, streaks, bests (`progress/progress.ts`) |
 | `packages/storage` | Repository interfaces, memory + Dexie implementations, profiles (`profiles.ts`, `scopeToProfile`), export/import (`transfer.ts`) |
-| `apps/web` | React UI: `src/app` (App, router, repos, profiles, settings), `src/features/*` (one folder per screen), `src/components` (DartPad, Dartboard, DartInput, RouteExplainer, …), `src/workers/insights.worker.ts` |
+| `apps/web` | React UI: `src/app` (App, router, repos, profiles, settings), `src/features/*` (one folder per screen), `src/components` (DartPad, Dartboard, DartInput, RouteExplainer, …), `src/workers` (slow analyses, called through `src/app/analysis.ts`) |
 | `apps/cli` | Small command-line tool (`npm run dft`) |
 | `tests/roadmap` | One spec file per phase (`it` = done, `it.todo` = planned) |
 | `apps/web/test` | UI specs per phase |
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 375 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–31 done, phase 5 is
+- **Checks:** 391 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–32 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -99,9 +99,11 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 29 | Camera input: Camera next to Pad/Board, `#/camera`, scorer protocol (`docs/SCORER-PROTOCOL.md`), simulated scorer, `npm run scorer-sim` (§44) |
 | 30 | Leg timeline (X01 end of game): score left per visit against darts, leg by leg, who led, visit-by-visit table (§45) |
 | 31 | Safe saving (settings patches, failed-save note, error boundary, damaged sessions) and a 4× faster leg engine (§46) |
+| 32 | Strategy preview with your real scatter; preview and finish map in a worker; sessions read once; pages on demand (§47) |
 
 ### Notes on recent work
 
+- **Sessions (phase 32):** the app's `repos.sessions.list()` comes from memory after the first read. Don't change the rows; writes that bypass the app's repositories need `refresh()`. New slow analyses go into `workers/tasks.ts`.
 - **Settings (phase 31):** change them with `settings.update({ field })` or the patch function from `useSettings()`, never `save({ ...settings, … })`. `save` is for imports. A new mode must be added to `MODES` in `packages/modes/src/readable.ts`.
 
 - **Camera scorer (phase 29, 2026-12-22):** the user plans to build their own scorer (option B: 2–3 USB cameras plus a Raspberry Pi or mini PC with Python/OpenCV) and has no cameras yet. The app side is done and tested against simulators: the scorer sends dart positions in board mm, and the app turns them into ordinary `dart` events with `at`. Still open: the scorer program itself (calibration, dart detection, takeout), and reaching it over `wss://` from the https site, which needs a certificate on the Pi. Advice given: buy one camera with lockable focus and exposure first, an LED ring for light, then two more of the same model.
@@ -170,7 +172,7 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 
 ### Other ideas (not agreed yet)
 
-- **From the review (2026-12-22):** the Strategy preview uses round scatter although advice uses the fitted ellipse; the finish map (about 0.5 s cold) and the Strategy preview (about 1 s with the skill engine) run on the main thread; Home loads all sessions five times; the backup file is built on every Home and Play visit; `react` isn't declared in `apps/web`; adding a mode touches about 10 files; no screen wake lock; the camera doesn't reconnect by itself.
+- **From the review (2026-12-22):** `react` isn't declared in `apps/web`; adding a mode touches about 10 files; no screen wake lock; the camera doesn't reconnect by itself.
 - Default X01 player names from the active profile (shared games read "You v Sam" in the other profile's History).
 - Each player's own strategy in shared games (hints follow the profile that started the game).
 - Elliptical scatter for the computer opponent (it uses round scatter only).

@@ -58,8 +58,11 @@ async function saveFile(file: File): Promise<BackupOutcome> {
   return 'downloaded';
 }
 
-/** Backup state for this device plus actions. The file is prepared in advance so a tap can share it at once. */
-export function useBackup() {
+/**
+ * Backup state for this device plus actions. The file is prepared in advance so a tap can share it at once: when a
+ * backup is due, or `always` where there is a button all the time. `data`: prepare it again when this changes.
+ */
+export function useBackup({ always = false, data }: { always?: boolean; data?: unknown } = {}) {
   const { all } = useProfiles();
   const [prefs, setPrefs] = useState<BackupPrefs>(loadBackupPrefs);
   const [status, setStatus] = useState<BackupStatus | null>(null);
@@ -67,12 +70,14 @@ export function useBackup() {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async (p: BackupPrefs) => {
-    const sessions = await all.sessions.list();
-    setStatus(backupDue(p, sessions, Date.now()));
+    setFile(null); // never share an outdated one
+    const next = backupDue(p, await all.sessions.list(), Date.now());
+    setStatus(next);
+    if (!always && !next.due) return;
     const bundle = await createBackup(all);
     setFile(new File([JSON.stringify(bundle)], backupFileName(Date.now()), { type: 'application/json' }));
-  }, [all]);
-  useEffect(() => { void refresh(prefs); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [all, always]);
+  useEffect(() => { void refresh(prefs); }, [refresh, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = (patch: Partial<BackupPrefs>) => {
     const next = { ...prefs, ...patch };

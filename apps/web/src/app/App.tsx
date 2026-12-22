@@ -1,11 +1,9 @@
-import type { Repositories } from '@dft/storage';
+import { cacheSessions, type Repositories } from '@dft/storage';
 import { Home } from '../features/home/Home';
 import { TrainerSetup } from '../features/checkout-trainer/TrainerSetup';
 import { DrillScreen } from '../features/checkout-trainer/DrillScreen';
 import { Explore } from '../features/explore/Explore';
 import { History } from '../features/history/History';
-import { Stats } from '../features/stats/Stats';
-import { Strategy } from '../features/strategy/Strategy';
 import { SetupScreen, SetupTrainerSetup } from '../features/setup-trainer/SetupTrainer';
 import { GameSetup } from '../features/games/Games';
 import { Play } from '../features/home/Play';
@@ -13,25 +11,31 @@ import { GameRoute } from '../features/games/GameRoute';
 import { useRepos } from './repos';
 import { ProfilesProvider } from './profiles';
 import { Profiles, ProfileSwitcher } from '../features/profiles/Profiles';
-import { Insights } from '../features/insights/Insights';
-import { Doubles } from '../features/doubles/Doubles';
-import { Goals } from '../features/goals/Goals';
-import { FinishMap } from '../features/finishes/FinishMap';
-import { Trends } from '../features/trends/Trends';
-import { Compare } from '../features/compare/Compare';
-import { YourBoard } from '../features/board/YourBoard';
-import { Visits } from '../features/visits/Visits';
-import { Curve } from '../features/curve/Curve';
-import { Legs } from '../features/legs/Legs';
-import { Camera } from '../features/camera/Camera';
 import { ScorerProvider } from './scorer';
 import { ErrorBoundary } from './ErrorBoundary';
+import { lazyPage } from './lazyPage';
 import { SaveNotice, SaveStatusProvider } from './saveStatus';
-import { AimMap } from '../features/aim/AimMap';
 import { navigate, useRoute } from './router';
 import { useAutoCalibration } from './autoCalibrate';
-import { useEffect } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
 import { insightSessions, warmInsights } from '../features/insights/run';
+
+// Loaded when first opened (phase 32; precached, so offline too). Everything you play stays in the main file: a game never
+// waits for, or fails on, a download. History too, because a broken page sends you there.
+const Stats = lazyPage(() => import('../features/stats/Stats').then((m) => m.Stats));
+const Strategy = lazyPage(() => import('../features/strategy/Strategy').then((m) => m.Strategy));
+const Insights = lazyPage(() => import('../features/insights/Insights').then((m) => m.Insights));
+const Doubles = lazyPage(() => import('../features/doubles/Doubles').then((m) => m.Doubles));
+const Goals = lazyPage(() => import('../features/goals/Goals').then((m) => m.Goals));
+const FinishMap = lazyPage(() => import('../features/finishes/FinishMap').then((m) => m.FinishMap));
+const Trends = lazyPage(() => import('../features/trends/Trends').then((m) => m.Trends));
+const Compare = lazyPage(() => import('../features/compare/Compare').then((m) => m.Compare));
+const YourBoard = lazyPage(() => import('../features/board/YourBoard').then((m) => m.YourBoard));
+const Visits = lazyPage(() => import('../features/visits/Visits').then((m) => m.Visits));
+const Curve = lazyPage(() => import('../features/curve/Curve').then((m) => m.Curve));
+const Legs = lazyPage(() => import('../features/legs/Legs').then((m) => m.Legs));
+const Camera = lazyPage(() => import('../features/camera/Camera').then((m) => m.Camera));
+const AimMap = lazyPage(() => import('../features/aim/AimMap').then((m) => m.AimMap));
 
 function AutoCalibrate({ page }: { page: string }) {
   const repos = useRepos();
@@ -44,7 +48,14 @@ function AutoCalibrate({ page }: { page: string }) {
   return null;
 }
 
-export function App({ repos }: { repos: Repositories }) {
+export function App({ repos: stored }: { repos: Repositories }) {
+  // Sessions are read from the device once; back in front, another tab may have changed them.
+  const repos = useMemo(() => cacheSessions(stored), [stored]);
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'visible') repos.refresh(); };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, [repos]);
   const [page, arg] = useRoute();
   let content;
   switch (page) {
@@ -95,7 +106,9 @@ export function App({ repos }: { repos: Repositories }) {
         </header>
         <main>
           <SaveNotice />
-          <ErrorBoundary key={`${page ?? ''}/${arg ?? ''}`}>{content}</ErrorBoundary>
+          <ErrorBoundary key={`${page ?? ''}/${arg ?? ''}`}>
+            <Suspense fallback={<div className="page"><p className="muted">Loading…</p></div>}>{content}</Suspense>
+          </ErrorBoundary>
         </main>
       </div>
       )}

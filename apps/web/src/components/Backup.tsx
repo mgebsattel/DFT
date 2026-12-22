@@ -30,9 +30,9 @@ export function BackupReminder() {
 
 const EVERY: [number, string][] = [[3, 'Every 3 days'], [7, 'Every week'], [14, 'Every 2 weeks'], [0, 'Never']];
 
-/** Backup section on the History page. */
-export function BackupSection() {
-  const b = useBackup();
+/** Backup section on the History page. `sessions`: the list shown there, so the file follows imports and deletes. */
+export function BackupSection({ sessions }: { sessions: unknown }) {
+  const b = useBackup({ always: true, data: sessions });
   const [msg, setMsg] = useState<string | null>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   useEffect(() => { void protectStorage().then(setKept); }, []);

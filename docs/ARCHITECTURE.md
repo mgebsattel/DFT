@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–31 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§46).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–32 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§47).
 
 ## 1. Goals
 
@@ -301,6 +301,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **29 – Camera input** ✅ | Camera as a third dart input next to Pad and Board: an automatic scorer sends dart positions (board mm) over a WebSocket, the app records them like board taps; `#/camera` to connect; a simulated scorer from your scatter (in the app, and `npm run scorer-sim` as a network stand-in); correct the last dart, add darts the cameras never saw |
 | **30 – Leg timeline** ✅ | X01 end of game (also opened from History): each player's score left against darts thrown, leg by leg, with who threw first, how the leg was won, rounds ahead and lead changes, and a visit-by-visit table |
 | **31 – Safe saving & faster leg engine** ✅ | Settings change field by field, so two changes can't undo each other; a note with "Try again" when darts can't be saved; a broken page keeps the menu; damaged sessions are left out of imports and can be deleted in History; leg engine about 4× faster, and right for a score of 1 in straight out |
+| **32 – True preview & less work per page** ✅ | The Strategy preview uses the scatter the advice uses; preview and finish map run in a worker; sessions are read from the device once; backup file only when due; analysis pages load when opened |
 
 ## 13. Key design decisions (summary)
 
@@ -528,7 +529,7 @@ for the next dart. Specs: last block of `tests/roadmap/phase-4-probabilistic.tes
     darts of a session against the rest).
   - Pressure: your visits when an opponent is on a finish or in a deciding leg, against the rest.
   - Weekly trend (last 12 weeks) and practice suggestions linking to the right drill or game.
-- Speed: insights run in a Web Worker (`apps/web/src/workers/insights.worker.ts`), with a main-thread fallback in
+- Speed: insights run in a Web Worker (`apps/web/src/workers/analysis.worker.ts` since phase 32), with a main-thread fallback in
   tests. Cold, at beginner level (10 X01 legs played with skill hints, 40 quiz answers), they took 4.8 s before
   the leg engine kept per-start visit tables (`visitTable`, last 64 starts). Ranking an aim from a new visit start
   used to re-solve visits it had just solved. Now it is 1.6 s and 6 ms warm. Leg values are unchanged.
@@ -1086,3 +1087,15 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Straight out fixed.** The engine never solved a score of 1, so in straight out every aim that could leave 1 was ignored. It showed up when the specs compared the engine with a plain calculation.
 - **Checked in the browser** (mobile size, IndexedDB): the X01 input choice, a simulated full disk with "Try again", a damaged session marked and deleted in History.
 - **Specs.** `tests/roadmap/phase-31-safety.test.ts` and `apps/web/test/phase-31-ui.test.tsx`.
+
+## 47. Phase 32 status (2026-12-22)
+
+**A true Strategy preview, and less work per page.** The remaining performance items of the review.
+
+- **Strategy preview fixed.** It used round scatter of the same size, while the advice uses the fitted shape and aim bias (`throwSpec`). Both now go through `throwModelFor` (`strategyPreview` in `packages/core/src/strategy/preview.ts`). Picking a level previews that level's round scatter, as saving it would. Advice in games is unchanged.
+- **Analyses in workers** (`apps/web/src/app/analysis.ts`, tasks in `workers/tasks.ts`). `runAnalysis(task, args)` runs Insights in one worker, and the finish map and Strategy preview in a second one, so they never wait for a cold Insights run. Without `Worker` (tests) it runs in place. If a worker fails, everyone waiting gets the error and the next run starts a new one.
+- **Sessions read once** (`packages/storage/src/cache.ts`). `App` wraps its repositories with `cacheSessions`: the first `list` reads the store, later saves and deletes are applied to that list. It is dropped when a profile is removed and when the app comes back to the front (another tab may have written). Rows are shared, so treat them as read-only. `list({ modeId })` in Dexie uses the index.
+- **Backup file** only built when a backup is due, or on History, where the button is always there. History prepares it again after imports and deletes.
+- **Pages on demand.** The 14 analysis and settings pages are separate files, precached for offline use. Play, training, Explore and History stay in the main file, so a game never waits for a download. If a page's file can't be loaded, the error page asks for a reload (`lazyPage`).
+- **Measured** (production build, Mac, 1,000 generated sessions, each page opened once after the app had loaded): finish map 0.8 s with no long task on the main thread; Strategy preview 1.6 s including its 0.35 s pause, longest task 79 ms; Home and History under 50 ms. No page read the session list again. Not measured: starting the app with that history, and a phone.
+- **Specs.** `tests/roadmap/phase-32-speed.test.ts` and `apps/web/test/phase-32-ui.test.tsx`.

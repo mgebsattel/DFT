@@ -24,6 +24,7 @@ export * from './strategy/explainer';
 export * from './reference/checkout-chart';
 export * from './reference/chart-agreement';
 export * from './strategy/setup';
+export * from './strategy/preview';
 export * from './probability/geometry';
 export * from './probability/throw-model';
 export * from './probability/checkout-dp';

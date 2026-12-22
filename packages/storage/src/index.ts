@@ -4,3 +4,4 @@ export * from './dexie';
 export * from './transfer';
 export * from './backup';
 export * from './profiles';
+export * from './cache';

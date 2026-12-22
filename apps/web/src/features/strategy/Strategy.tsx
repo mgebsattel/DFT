@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  HEURISTIC_EVALUATORS, PROBABILITY_TIE, personalModel, SKILL_LEVELS, STANDARD_PROFILE, bestRoute, chartAgreement, customProfile, formatRoute,
-  gaussianModel, hitRates, label, type EvaluatorId, type StrategyOptions, type StrategyProfile,
+  HEURISTIC_EVALUATORS, PROBABILITY_TIE, SKILL_LEVELS, STANDARD_PROFILE, customProfile,
+  gaussianModel, hitRates, type EvaluatorId, type StrategyPreview, type StrategyPreviewInput, type StrategyProfile,
 } from '@dft/core';
 import { MIN_CALIBRATION_DARTS, calibrateSkill, type Calibration } from '@dft/modes';
 import { useRepos } from '../../app/repos';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { MIN_DOUBLE_DARTS } from '@dft/modes';
 import { RouteChips } from '../../components/RouteChips';
-import { useSettings } from '../../app/profile';
+import { ratiosFromSettings, useSettings } from '../../app/profile';
+import { runAnalysis } from '../../app/analysis';
 
 const DOUBLES = [...Array.from({ length: 20 }, (_, i) => i + 1), 25];
 const HELP: Record<EvaluatorId, string> = {
@@ -23,8 +24,6 @@ const HELP: Record<EvaluatorId, string> = {
 
 type Weights = Record<EvaluatorId, number>;
 const standard = STANDARD_PROFILE.weights as Weights;
-
-interface Preview { agreement: number; standard: number; changed: number; diffs: { score: number; mine: string[]; std: string[] }[] }
 
 /** Edit the player's strategy profile: favourite doubles and how much each criterion counts. */
 const pct = (p: number) => `${Math.round(p * 100)}%`;
@@ -49,7 +48,7 @@ export function Strategy() {
   const [weights, setWeights] = useState<Weights>(standard);
   const [favs, setFavs] = useState<number[]>([]);
   const [saved, setSaved] = useState(false);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreview] = useState<StrategyPreview | 'failed' | null>(null);
 
   /** Changes not saved yet: settings that change meanwhile (a refit, another switch) must not reset them. */
   const dirty = useRef(false);
@@ -71,29 +70,24 @@ export function Strategy() {
   const overrides = Object.fromEntries(
     (Object.keys(standard) as EvaluatorId[]).filter((k) => weights[k] !== standard[k]).map((k) => [k, weights[k]]),
   ) as Partial<Weights>;
-  const ratios = settings && settings.useMyDoubles !== false && settings.doubleRatios && Object.keys(settings.doubleRatios).length ? settings.doubleRatios : null;
+  const ratios = settings && ratiosFromSettings(settings);
   const profile: StrategyProfile = customProfile({ name: 'You', weights: overrides, favouriteDoubles: favs, doubleRatios: ratios });
-  const opts: StrategyOptions = { profile, ...(engine === 'skill' ? { throwModel: ratios ? personalModel(gaussianModel(skill.sigma), ratios) : gaussianModel(skill.sigma) } : {}) };
-  const profileKey = `${JSON.stringify(profile)}|${engine}|${skill.sigma}`;
+  // The scatter as it would be saved: its shape and aim bias only when it comes from your darts.
+  const throwSpec = skill.source !== 'calibrated' ? null : (skillChanged.current ? fit?.spec : null) ?? settings?.throwSpec ?? null;
+  const input: StrategyPreviewInput = { profile, ...(engine === 'skill' ? { skill: { throwSigma: skill.sigma, throwSpec, doubleRatios: ratios } } : {}) };
+  const inputKey = JSON.stringify(input);
+  const ready = !!settings;
 
-  // Preview is ~0.3 s of ranking work: wait until the sliders rest.
+  // Up to a second of ranking work, in a worker; wait until the sliders rest.
   useEffect(() => {
+    if (!ready) return;
     setPreview(null);
+    let live = true;
     const t = setTimeout(() => {
-      const diffs: Preview['diffs'] = [];
-      let changed = 0;
-      for (let n = 2; n <= 170; n++) {
-        const mine = bestRoute(n, 3, opts);
-        const std = bestRoute(n, 3);
-        if (mine && std && formatRoute(mine) !== formatRoute(std)) {
-          changed++;
-          if (diffs.length < 10) diffs.push({ score: n, mine: mine.map(label), std: std.map(label) });
-        }
-      }
-      setPreview({ agreement: chartAgreement(opts).rate, standard: chartAgreement().rate, changed, diffs });
+      runAnalysis('strategyPreview', input).then((p) => { if (live) setPreview(p); }, () => { if (live) setPreview('failed'); });
     }, 350);
-    return () => clearTimeout(t);
-  }, [profileKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { live = false; clearTimeout(t); };
+  }, [inputKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!settings) return <div className="page"><p className="muted">Loading…</p></div>;
 
@@ -108,7 +102,7 @@ export function Strategy() {
       // Only a level picked here: otherwise the stored scatter may be newer (refitted from your darts).
       ...(skillChanged.current ? {
         throwSigma: skill.sigma, skillSource: skill.source,
-        throwSpec: skill.source === 'calibrated' ? fit?.spec ?? settings!.throwSpec : null,
+        throwSpec,
       } : {}),
     });
     if (ok) { dirty.current = false; skillChanged.current = false; }
@@ -203,6 +197,8 @@ export function Strategy() {
         <h3>Effect</h3>
         {!preview ? (
           <p className="muted small">Calculating…</p>
+        ) : preview === 'failed' ? (
+          <p className="muted small">The effect could not be worked out. Saving still works.</p>
         ) : (
           <>
             <p>

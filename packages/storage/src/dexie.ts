@@ -35,9 +35,12 @@ export class DexieSessionRepository implements SessionRepository {
     return this.db.sessions.get(id);
   }
   async list(q: SessionQuery = {}): Promise<SessionRecord[]> {
-    let rows = await this.db.sessions.orderBy('createdAt').reverse().toArray();
-    if (q.modeId) rows = rows.filter((r) => r.modeId === q.modeId);
-    return q.limit ? rows.slice(0, q.limit) : rows;
+    if (q.modeId) {
+      const rows = await this.db.sessions.where('modeId').equals(q.modeId).toArray();
+      return rows.sort((a, b) => b.createdAt - a.createdAt).slice(0, q.limit || undefined);
+    }
+    const newest = this.db.sessions.orderBy('createdAt').reverse();
+    return (q.limit ? newest.limit(q.limit) : newest).toArray();
   }
   async remove(id: string): Promise<void> {
     await this.db.sessions.delete(id);

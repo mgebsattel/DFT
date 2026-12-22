@@ -63,7 +63,7 @@ export function History() {
   return (
     <div className="page history">
       <h1>History</h1>
-      <BackupSection />
+      <BackupSection sessions={rows} />
       <Transfer onImported={load} />
       {rows.length === 0 ? (
         <div className="empty">
