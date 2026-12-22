@@ -142,6 +142,7 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
       {why && !explanation && <p className="muted small">No finish with the darts left in this visit: score so the next visit starts on a finish.</p>}
       {tree && explanation && settings && <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(c)} explanation={explanation} />}
       <DartInput
+        {...(plan?.[0] ? { target: plan[0] } : {})}
         onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })}
         onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
       />

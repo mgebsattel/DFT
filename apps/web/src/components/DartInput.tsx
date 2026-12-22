@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSettings } from '../app/profile';
+import { CameraInput } from './CameraInput';
 import { DartPad } from './DartPad';
 import { Dartboard, type LandingPoint } from './Dartboard';
 
@@ -13,27 +14,35 @@ export interface DartInputProps {
   showMarks?: boolean;
   /** The tap picks an aim, not where a dart landed: no dots, and its own zoom setting (off unless ticked). */
   aim?: boolean;
+  /** Where the next dart is aimed (camera input: sent to the scorer; the simulated scorer throws there). */
+  target?: string;
 }
 
-/** Dart entry: number pad or dartboard (remembered in the settings). The board also records where darts landed. */
-export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride, showMarks: marksOn = true, aim = false }: DartInputProps) {
+/**
+ * Dart entry: number pad, dartboard or camera scorer (remembered in the settings). The board and the camera also
+ * record where darts landed. Picking an aim always uses pad or board.
+ */
+export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride, showMarks: marksOn = true, aim = false, target }: DartInputProps) {
   const [settings, save] = useSettings();
   const [marks, setMarks] = useState<LandingPoint[]>([]);
-  const mode = settings?.dartInput ?? 'pad';
-  const choose = (m: 'pad' | 'board') => settings && void save({ ...settings, dartInput: m });
+  const chosen = settings?.dartInput ?? 'pad';
+  const mode = aim && chosen === 'camera' ? 'board' : chosen;
+  const choose = (m: 'pad' | 'board' | 'camera') => settings && void save({ ...settings, dartInput: m });
   const showMarks = marksOn && !aim;
   const zoom = zoomOverride ?? (aim ? settings?.aimZoom === true : zoomOn(settings?.boardZoom));
   const setZoom = (on: boolean) => settings && void save(aim ? { ...settings, aimZoom: on } : { ...settings, boardZoom: on ? 'on' : 'off' });
   return (
     <div className="dart-input">
       <div className="segmented small" role="radiogroup" aria-label="Input">
-        {(['pad', 'board'] as const).map((m) => (
+        {(aim ? ['pad', 'board'] as const : ['pad', 'board', 'camera'] as const).map((m) => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => choose(m)}>
-            {m === 'pad' ? 'Pad' : 'Board'}
+            {{ pad: 'Pad', board: 'Board', camera: 'Camera' }[m]}
           </button>
         ))}
       </div>
-      {mode === 'board' ? (
+      {mode === 'camera' ? (
+        <CameraInput onDart={onDart} onUndo={onUndo} disabled={disabled} {...(target ? { target } : {})} />
+      ) : mode === 'board' ? (
         <>
           {zoomOverride === undefined && <label className="check small zoom-toggle">
             <input type="checkbox" checked={zoom} onChange={(e) => setZoom(e.target.checked)} /> Zoom to tap

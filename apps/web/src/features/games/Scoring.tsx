@@ -167,6 +167,7 @@ export function ScoringScreen({ id }: { id: string }) {
         ))}
       </div>
       <DartInput
+        target={current}
         onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: current, ...(at ? { at } : {}) })}
         onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
       />

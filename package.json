@@ -14,7 +14,8 @@
     "typecheck": "tsc -p . --noEmit && tsc -p packages/core --noEmit && tsc -p packages/modes --noEmit && tsc -p packages/storage --noEmit && tsc -p apps/cli --noEmit && tsc -p apps/web --noEmit",
     "progress": "tsx scripts/progress.ts",
     "dev": "npm run dev -w @dft/web --",
-    "build": "npm run build -w @dft/web"
+    "build": "npm run build -w @dft/web",
+    "scorer-sim": "tsx scripts/scorer-sim.ts"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",

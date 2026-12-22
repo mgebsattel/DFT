@@ -298,6 +298,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **26 – Where to aim map** ✅ | `#/aim`: the board coloured by what a dart aimed at each spot is worth with your scatter (points per dart, or the chance to check out a score with 1–3 darts), the best spot, a tap readout and the best targets |
 | **27 – Heatmap of your darts** ✅ | Your board → Heatmap: a smooth density of every dart entered on the board (filtered by period, mode and target), the hot spot and the beds your darts land in; the Insights "Your throw" heat view uses the same layer |
 | **28 – Your legs** ✅ | `#/legs` from X01: first 9 against your later scoring darts leg by leg (strong start / need time to settle), darts at the double per leg won with its spread, week by week and earlier against recent legs |
+| **29 – Camera input** ✅ | Camera as a third dart input next to Pad and Board: an automatic scorer sends dart positions (board mm) over a WebSocket, the app records them like board taps; `#/camera` to connect; a simulated scorer from your scatter (in the app, and `npm run scorer-sim` as a network stand-in); correct the last dart, add darts the cameras never saw |
 
 ## 13. Key design decisions (summary)
 
@@ -1008,3 +1009,34 @@ questions: `docs/PHASE-8-PLAN.md`.
   - weeks and the change.
 
   `apps/web/test/phase-28-ui.test.tsx` (1).
+
+## 44. Phase 29 status (2026-12-22)
+
+**Camera input** (protocol and simulated scorer in `packages/modes/src/camera/scorer.ts`; connection in `apps/web/src/app/scorer.tsx`; input in `apps/web/src/components/CameraInput.tsx`; page `#/camera` in `apps/web/src/features/camera/Camera.tsx`; network stand-in `scripts/scorer-sim/`). The message format is written up for whoever builds the scorer in `docs/SCORER-PROTOCOL.md`. No camera hardware exists yet: the user plans a self-built scorer (2–3 USB cameras on a Raspberry Pi or mini PC).
+
+- **A camera dart is a board dart.** The scorer sends a position in board mm (`{type:'dart', x, y, confidence?, id?}`); `scorerDart` turns it into the label with `segmentAt` and keeps the position as `at`. So every game, the throw analysis, calibration and the heatmap take camera darts with no changes. The scorer never decides the segment; the app does, from the position.
+- **Messages:** `parseScorerMessage` accepts `hello`, `dart`, `takeout` and `error` (JSON text or object), refuses anything else, and clamps confidence to 0–1. A dart below `LOW_CONFIDENCE` (0.6) is recorded but flagged ("Check this dart"). A dart whose `id` was already seen is dropped. The app sends `{type:'aim', target}` when the aim changes. A real scorer may ignore it; the simulators throw there.
+- **Connection (`ScorerProvider`, outside the profiles provider):** one connection for the whole app: `simulated` (in the page, darts from your scatter: `throwSpec` or round `throwSigma`), or `network` (a WebSocket URL). It is saved in `Settings.scorer`. Connecting also sets `dartInput: 'camera'`, and camera input reconnects the saved scorer when it opens. `scorerUrlProblem` warns when the address isn't `ws://`/`wss://`, and when an https page (GitHub Pages) would open a plain `ws://` to another machine. Browsers block that, so Connect is disabled. For `ws://localhost` it only warns (Safari may refuse it).
+- **CameraInput:**
+  - **The board:** a read-only board shows this visit's darts.
+  - **The queue:** darts go through a queue that hands one action per render to the game. `useGame().dispatch` reads the rendered session, so two dispatches in one tick would lose the first.
+  - **Correct last dart:** a pad for one dart. It undoes the last dart, then records the new label without a position.
+  - **Pull darts out:** the simulated scorer emits a takeout. For a network scorer this button is the fallback when it missed one.
+  - **Darts not seen:** a takeout after 1–2 darts asks "Only N darts seen…". *Add a miss* fills in the missing darts as misses. *No, the visit was over* covers a checkout or bust. Darts that come in while the question is open are held, and recorded after the answer, so they never land in the old visit.
+  - **Not your turn:** while the input is disabled (the computer's turn), incoming darts are ignored with a note.
+  - **Picking an aim** always uses Board, never Camera.
+  - **Switching inputs mid-game:** Pad, Board and Camera can be switched at any dart. While Pad or Board is showing, camera input is unmounted, so darts from the scorer are ignored (no double entries). Switching away also drops an open "only N darts seen" question and any darts held for it.
+- **Aims passed to the input (`target`):** the X01 aim (suggestion or your own), the drill and 121 plan's next dart, the set-up aim, the Around the Clock aim, the Bob's 27 double and the scoring treble.
+- **Network stand-in:** `npm run scorer-sim` (`--port`, `--sigma`, `--manual`) runs a WebSocket server with no dependencies: handshake and text frames by hand, 7/16/64-bit lengths, masked client frames. It throws visits by itself (a dart every 1.5 s, a takeout 2.5 s after the third, 3% of darts "bounce out" and are not sent) at the aim the app sends. It also takes `{type:'throw'}` and `{type:'takeout'}`, which only the simulator understands.
+- **Checked in the browser** (mobile size): connected to `npm run scorer-sim` over `ws://localhost`; an X01 leg scored by itself from 501 down to a finish; the aims reached the simulator (T20, T19, S14, D20, D10); the "only 2 darts seen" question came up after a bounce-out. This check found that a dart arriving while the question was open used to replace the question; it is now held. In-app simulated scorer, correction and held darts: UI specs only.
+- **Not done or not checkable yet:** real cameras, calibration and dart detection (the scorer program itself); a scorer over `wss://` from the https site; scoring with the camera on a phone; a takeout sent by a real scorer. Visits entered as totals don't apply to the camera.
+- **Specs.** `tests/roadmap/phase-29-camera.test.ts` (10):
+  - messages read and refused;
+  - position → dart, with the low-confidence flag;
+  - unseen darts;
+  - address warnings;
+  - sampled scatter and bias;
+  - the simulated scorer repeats for the same seed;
+  - the WebSocket simulator: hello, throw at the aim, takeout, long frames, automatic visits.
+
+  `apps/web/test/phase-29-ui.test.tsx` (5).

@@ -330,6 +330,11 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .row.spread { justify-content: space-between; align-items: baseline; }
 @media (max-width: 420px) { .profile-switch { max-width: 5.5rem; } }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem 1rem; }
+/* Inside a card, the padding alone sets the space at the edges (a heading's or paragraph's own margin doesn't add to it). */
+.card > :first-child, .explainer > :first-child { margin-top: 0; }
+.card > :last-child, .explainer > :last-child { margin-bottom: 0; }
+/* Cards one after another keep the same 1rem gap as the Stats page. */
+.card + .card { margin-top: 1rem; }
 
 /* Top bar: brand | menu | profile; on phones two rows (brand + profile, then the menu across the width). */
 .topbar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'brand nav profile'; gap: 0.5rem; }
@@ -650,3 +655,17 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 .diverge-bar span { position: absolute; top: 50%; height: 10px; margin-top: -5px; }
 .diverge-bar span.up { background: var(--accent); border-radius: 0 4px 4px 0; }
 .diverge-bar span.down { background: var(--gold); border-radius: 4px 0 0 4px; }
+/* Camera input (phase 29) */
+.camera-input { display: grid; gap: 0.5rem; }
+.camera-status { justify-content: space-between; align-items: center; gap: 0.5rem; }
+.camera-input .ok, .camera .ok { color: var(--green); font-weight: 600; }
+.camera-input .warn, .camera .warn { color: var(--gold); }
+.camera-missing { display: grid; gap: 0.5rem; padding: 0.7rem 0.8rem; border: 1px solid var(--gold); border-radius: 10px; }
+.camera-missing .actions, .camera-input > .actions, .camera-correct .actions { margin: 0; }
+.camera-correct { display: grid; gap: 0.5rem; }
+.camera-correct p, .camera-input > p { margin: 0; }
+.camera-log { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.15rem; }
+.camera .stack { display: grid; gap: 0.3rem; margin: 0.6rem 0; }
+.camera .stack .check { margin-top: 0; }
+.camera code { font-size: 0.8em; overflow-wrap: anywhere; }
+.camera ul { padding-left: 1.1rem; margin: 0.5rem 0; display: grid; gap: 0.3rem; }

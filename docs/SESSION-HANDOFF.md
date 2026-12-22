@@ -1,6 +1,6 @@
-# DFT – session handoff (2026-12-17)
+# DFT – session handoff (2026-12-22)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§43.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§44.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 329 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–28 done, phase 5 is
+- **Checks:** 344 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–29 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -96,8 +96,11 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 26 | Where to aim map (`#/aim`): board heat map of points or checkout chance with your scatter, best spot (§41) |
 | 27 | Heatmap of your darts (Your board → Heatmap): density, hot spot, beds you land in (§42) |
 | 28 | Your legs (`#/legs`, X01): first 9 against later scoring darts, darts at the double per leg won and over time (§43) |
+| 29 | Camera input: Camera next to Pad/Board, `#/camera`, scorer protocol (`docs/SCORER-PROTOCOL.md`), simulated scorer, `npm run scorer-sim` (§44) |
 
 ### Notes on recent work
+
+- **Camera scorer (phase 29, 2026-12-22):** the user plans to build their own scorer (option B: 2–3 USB cameras plus a Raspberry Pi or mini PC with Python/OpenCV) and has no cameras yet. The app side is done and tested against simulators: the scorer sends dart positions in board mm, and the app turns them into ordinary `dart` events with `at`. Still open: the scorer program itself (calibration, dart detection, takeout), and reaching it over `wss://` from the https site, which needs a certificate on the Pi. Advice given: buy one camera with lockable focus and exposure first, an LED ring for light, then two more of the same model.
 
 - **Board vs quiz finishes (2026-12-22):** `finishStats(sessions, { style })` takes `'board'` or `'quiz'`. Simulated rounds were already left out. Stats → Your finishes has an "At the board / Quiz" toggle (board by default), so quiz answers never colour finishes you never threw. "Train weakest finishes" starts the drill in the style you are viewing. The training plan and weakest-first drills at the board use board rounds only, and a quiz uses quiz answers. `PLAN_VERSION` is now 3. Habits come from quiz answers and sit below the grid.
 
@@ -121,6 +124,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
   (green fill via `--fill`). Number fields use `components/Stepper.tsx` (buttons named "<label>: one less/more").
   Fields holding a stepper are `div.field`, not `label`, so tapping the caption doesn't press −.
 - **Phones:** icons for iPhone/Android; on narrow screens the top bar has two rows.
+- **Card spacing (2026-12-22):** inside `.card` and `.explainer`, the first child's top margin and the last child's bottom margin are 0, so the padding alone sets the edge; `.card + .card` keeps a 1rem gap (as on Stats). Before this, Your legs, Visits, Curve, Aim, Strategy and Camera had cards touching and ~35 px above card headings.
 
 ## Conventions and how phases were run
 

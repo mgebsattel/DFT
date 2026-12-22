@@ -32,6 +32,21 @@
         "/dft/"
       ],
       "port": 4173
+    },
+    {
+      "name": "web-5174",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "@dft/web",
+        "--",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
+      "port": 5174
     }
   ]
 }

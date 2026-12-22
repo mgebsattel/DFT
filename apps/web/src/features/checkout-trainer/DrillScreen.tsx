@@ -161,7 +161,7 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
         {tree && explanation && (
           <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(p.cfg)} explanation={explanation} />
         )}
-        <DartInput onDart={(hit, at) => p.dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
+        <DartInput {...(plan?.[0] ? { target: plan[0] } : {})} onDart={(hit, at) => p.dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
       </>
     );
 }

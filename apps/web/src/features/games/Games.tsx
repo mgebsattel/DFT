@@ -483,6 +483,7 @@ function X01Screen({ id }: { id: string }) {
               <DartInput
                 disabled={botTurn}
                 aim={picking}
+                {...(aim ? { target: aim } : {})}
                 onDart={throwDart}
                 onUndo={canUndo && !botTurn ? () => { setOwnAim(null); setPicking(false); undo(); } : undefined}
               />
@@ -531,6 +532,7 @@ function AtcScreen({ id }: { id: string }) {
             )}
           </div>
           <DartInput
+            {...(atcAim(state.target!, state.config.ring, state.config.jump) ? { target: atcAim(state.target!, state.config.ring, state.config.jump)! } : {})}
             onDart={(hit, at) => { const aim = atcAim(state.target!, state.config.ring, state.config.jump); dispatch({ type: 'dart', hit, ...(aim ? { aim } : {}), ...(at ? { at } : {}) }); }}
             onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
           />
@@ -571,6 +573,7 @@ function BobsScreen({ id }: { id: string }) {
           )}
           <p className="muted small">{state.pending.length ? `Dart ${state.pending.length + 1} of 3` : 'Count your hits, or enter each dart (the Board shows where they land):'}</p>
           <DartInput
+            target={bobsAim(target)}
             onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: bobsAim(target), ...(at ? { at } : {}) })}
             onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
           />

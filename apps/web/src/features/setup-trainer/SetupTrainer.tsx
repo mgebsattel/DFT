@@ -169,7 +169,7 @@ function BoardSetup({ state, why, setWhy, dispatch }: { state: SetupDrillState; 
         <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
       </div>
       {why && <SetupAdvicePanel advice={advice} />}
-      <DartInput onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(advice.aims[0] ? { aim: label(advice.aims[0]) } : {}) })} onUndo={cur.thrown.length ? () => dispatch({ type: 'undo' }) : undefined} />
+      <DartInput {...(advice.aims[0] ? { target: label(advice.aims[0]) } : {})} onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(advice.aims[0] ? { aim: label(advice.aims[0]) } : {}) })} onUndo={cur.thrown.length ? () => dispatch({ type: 'undo' }) : undefined} />
     </>
   );
 }

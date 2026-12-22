@@ -28,3 +28,4 @@ export * from './analysis/curve';
 export * from './export/csv';
 export * from './session-cache';
 export * from './simulate';
+export * from './camera/scorer';

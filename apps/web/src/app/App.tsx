@@ -23,6 +23,8 @@ import { YourBoard } from '../features/board/YourBoard';
 import { Visits } from '../features/visits/Visits';
 import { Curve } from '../features/curve/Curve';
 import { Legs } from '../features/legs/Legs';
+import { Camera } from '../features/camera/Camera';
+import { ScorerProvider } from './scorer';
 import { AimMap } from '../features/aim/AimMap';
 import { navigate, useRoute } from './router';
 import { useAutoCalibration } from './autoCalibrate';
@@ -66,9 +68,11 @@ export function App({ repos }: { repos: Repositories }) {
     case 'curve': content = <Curve />; break;
     case 'aim': content = <AimMap />; break;
     case 'legs': content = <Legs />; break;
+    case 'camera': content = <Camera />; break;
     default: content = <Home />;
   }
   return (
+    <ScorerProvider>
     <ProfilesProvider repos={repos}>
       {() => (
       <div className="app">
@@ -90,5 +94,6 @@ export function App({ repos }: { repos: Repositories }) {
       </div>
       )}
     </ProfilesProvider>
+    </ScorerProvider>
   );
 }

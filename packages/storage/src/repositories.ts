@@ -50,8 +50,10 @@ export interface Settings {
   readonly throwSigma: number;
   /** Elliptical scatter with bias fitted from dartboard positions (phase 6); null = circular throwSigma. */
   readonly throwSpec: { readonly sx: number; readonly sy: number; readonly bx: number; readonly by: number } | null;
-  /** Dart entry: number pad or dartboard (the board records landing positions). */
-  readonly dartInput: 'pad' | 'board';
+  /** Dart entry: number pad, dartboard (records landing positions) or an automatic camera scorer (phase 29). */
+  readonly dartInput: 'pad' | 'board' | 'camera';
+  /** The camera scorer to connect to (phase 29): the simulated one, or a WebSocket address on your network. */
+  readonly scorer?: { readonly source: 'simulated' | 'network'; readonly url?: string };
   /**
    * Board input: the first tap zooms in, the second sets the exact spot (phase 8). 'auto' (or absent) = on for
    * touch screens, off with a mouse.
