@@ -8,6 +8,8 @@ export function Home() {
   return (
     <div className="page home">
       <BackupReminder />
+      <div className="split">
+      <div>
       <section className="hero">
         <h1>Finish more legs.</h1>
         <p className="muted">Drill checkouts, learn the best route for every score, and see <em>why</em> it beats the alternatives.</p>
@@ -18,7 +20,9 @@ export function Home() {
       </section>
 
       <YourWeek />
-      <TrainingPlanCard />
+      </div>
+      <div><TrainingPlanCard /></div>
+      </div>
 
       <h2>Modes</h2>
       <ModeGrid />

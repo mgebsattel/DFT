@@ -61,7 +61,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 
 1. Open https://mgebsattel.github.io/DFT/ on the phone.
 2. Install it:
-   - iPhone (Safari): Share → **Add to Home Screen**.
+   - iPhone and iPad (Safari): Share → **Add to Home Screen**. On an iPad in landscape the app uses two columns.
    - Android (Chrome): menu → **Install app**.
 
 It then starts full screen and works without internet. New versions load by themselves the next time the app
@@ -128,7 +128,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–32) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–33) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

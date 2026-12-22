@@ -22,6 +22,7 @@ import { startGame, useGame } from './session';
 import { OneTwentyOneScreen, OneTwentyOneSetup } from './OneTwentyOne';
 import { ScoringScreen, ScoringSetup } from './Scoring';
 import { NewBests } from '../../components/NewBests';
+import { PlayArea } from '../../components/PlayArea';
 
 const rates = (levelId: string) => {
   const l = Object.values(SKILL_LEVELS).find((x) => x.id === levelId);
@@ -430,27 +431,56 @@ function X01Screen({ id }: { id: string }) {
     return d ? ((v.reduce((n, x) => n + x.scored, 0) / d) * 3).toFixed(1) : '–';
   };
   const winner = state.winner !== null ? state.players[state.winner]!.name : null;
+  const input = entry === 'total' && !botTurn && canEnterTotal(state) ? (
+    <TotalPad
+      remaining={state.players[state.current]!.remaining}
+      outRule={cfg.outRule}
+      onVisit={(v) => dispatch({ type: 'visit', ...v })}
+      onUndo={canUndo ? undo : undefined}
+    />
+  ) : (
+    <>
+      {entry === 'total' && !botTurn && (
+        <p className="muted small">
+          {state.visit.darts.length ? 'Finish this visit dart by dart.' : `Get in with a ${cfg.inRule === 'double' ? 'double' : 'double or treble'} dart by dart first.`}
+        </p>
+      )}
+      <DartInput
+        disabled={botTurn}
+        aim={picking}
+        {...(aim ? { target: aim } : {})}
+        onDart={throwDart}
+        onUndo={canUndo && !botTurn ? () => { setOwnAim(null); setPicking(false); undo(); } : undefined}
+      />
+    </>
+  );
+  const scoreboard = (
+    <section className="scoreboard" aria-label="Scores">
+      {state.players.map((p, i) => (
+        <div key={i} className={`player ${i === state.current && !winner ? 'on' : ''}`} aria-label={`${p.name}: ${p.remaining} left`}>
+          <div className="player-name">{p.name}{!p.opened && <span className="muted small"> · not in</span>}</div>
+          <div className="player-score">{p.remaining}</div>
+          <div className="muted small">{cfg.setsToWin > 1 ? `Sets ${p.sets} · ` : ''}Legs {p.legs} · Avg {avg(i)}</div>
+        </div>
+      ))}
+    </section>
+  );
   return (
     <div className="page drill game">
       <div className="drill-bar">
         <span className="muted small">{cfg.startScore} · {cfg.inRule !== 'straight' ? `${cfg.inRule} in · ` : ''}{cfg.outRule} out{cfg.setsToWin > 1 ? ` · first to ${cfg.setsToWin} sets` : ''}{cfg.legsToWinSet > 1 ? ` · ${cfg.legsToWinSet} legs` : ''}</span>
         <span className="score-pill">Leg {state.leg + 1}</span>
       </div>
-      <section className="scoreboard" aria-label="Scores">
-        {state.players.map((p, i) => (
-          <div key={i} className={`player ${i === state.current && !winner ? 'on' : ''}`} aria-label={`${p.name}: ${p.remaining} left`}>
-            <div className="player-name">{p.name}{!p.opened && <span className="muted small"> · not in</span>}</div>
-            <div className="player-score">{p.remaining}</div>
-            <div className="muted small">{cfg.setsToWin > 1 ? `Sets ${p.sets} · ` : ''}Legs {p.legs} · Avg {avg(i)}</div>
-          </div>
-        ))}
-      </section>
       {winner ? (
+        <>
+        {scoreboard}
         <Done title={`${state.winner === (session?.seat ?? 0) ? 'You win' : `${winner} wins`}!`} again="play/x01" session={session} extra={<><LegTimeline state={state} seat={session?.seat ?? 0} /><ChoiceReport session={session} /></>}>
           <p className="muted">Your 3-dart average {avg(session?.seat ?? 0)} · {state.visits.filter((v) => v.player === (session?.seat ?? 0) && v.result === 'checkout').length} legs won</p>
         </Done>
+        </>
       ) : (
-        <>
+        <PlayArea input={input}>
+          {scoreboard}
           <div className="plan">
             <span className="muted small">{state.players[state.current]!.name} · dart {state.visit.darts.length + 1}</span>
             <RouteChips route={state.visit.darts} size="sm" placeholder="–" />
@@ -484,30 +514,7 @@ function X01Screen({ id }: { id: string }) {
               </button>
             ))}
           </div>
-          {entry === 'total' && !botTurn && canEnterTotal(state) ? (
-            <TotalPad
-              remaining={state.players[state.current]!.remaining}
-              outRule={cfg.outRule}
-              onVisit={(v) => dispatch({ type: 'visit', ...v })}
-              onUndo={canUndo ? undo : undefined}
-            />
-          ) : (
-            <>
-              {entry === 'total' && !botTurn && (
-                <p className="muted small">
-                  {state.visit.darts.length ? 'Finish this visit dart by dart.' : `Get in with a ${cfg.inRule === 'double' ? 'double' : 'double or treble'} dart by dart first.`}
-                </p>
-              )}
-              <DartInput
-                disabled={botTurn}
-                aim={picking}
-                {...(aim ? { target: aim } : {})}
-                onDart={throwDart}
-                onUndo={canUndo && !botTurn ? () => { setOwnAim(null); setPicking(false); undo(); } : undefined}
-              />
-            </>
-          )}
-        </>
+        </PlayArea>
       )}
     </div>
   );
@@ -530,7 +537,13 @@ function AtcScreen({ id }: { id: string }) {
           <p className="muted">Hit rate {s.successRate === null ? '–' : `${Math.round(s.successRate * 100)}%`}. Slowest: {[...state.perTarget].sort((a, b) => b.darts - a.darts).slice(0, 3).map((t) => `${targetLabel(t.target, state.config.ring)} (${t.darts})`).join(', ')}</p>
         </Done>
       ) : (
-        <>
+        <PlayArea input={(
+          <DartInput
+            {...(atcAim(state.target!, state.config.ring, state.config.jump) ? { target: atcAim(state.target!, state.config.ring, state.config.jump)! } : {})}
+            onDart={(hit, at) => { const aim = atcAim(state.target!, state.config.ring, state.config.jump); dispatch({ type: 'dart', hit, ...(aim ? { aim } : {}), ...(at ? { at } : {}) }); }}
+            onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
+          />
+        )}>
           <div className="target">
             <div className="muted small">Target</div>
             <div className="target-score" aria-label="Target">{targetLabel(state.target, state.config.ring)}</div>
@@ -549,12 +562,7 @@ function AtcScreen({ id }: { id: string }) {
               </div>
             )}
           </div>
-          <DartInput
-            {...(atcAim(state.target!, state.config.ring, state.config.jump) ? { target: atcAim(state.target!, state.config.ring, state.config.jump)! } : {})}
-            onDart={(hit, at) => { const aim = atcAim(state.target!, state.config.ring, state.config.jump); dispatch({ type: 'dart', hit, ...(aim ? { aim } : {}), ...(at ? { at } : {}) }); }}
-            onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
-          />
-        </>
+        </PlayArea>
       )}
     </div>
   );
@@ -576,7 +584,22 @@ function BobsScreen({ id }: { id: string }) {
           <p className="muted">{state.rounds.reduce((n, r) => n + r.hits, 0)} doubles hit from {state.rounds.length * 3} darts.</p>
         </Done>
       ) : (
-        <>
+        <PlayArea
+          input={(
+            <DartInput
+              target={bobsAim(target)}
+              onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: bobsAim(target), ...(at ? { at } : {}) })}
+              onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
+            />
+          )}
+          after={state.rounds.length > 0 && (
+            <ul className="review">
+              {[...state.rounds].reverse().slice(0, 5).map((r, i) => (
+                <li key={i}><span>{r.target === 25 ? 'Bull' : `D${r.target}`}</span><span className="muted small">{r.hits} hit{r.hits === 1 ? '' : 's'}</span><strong>{r.score}</strong></li>
+              ))}
+            </ul>
+          )}
+        >
           <div className="target">
             <div className="muted small">Three darts at</div>
             <div className="target-score" aria-label="Target">{target === 25 ? 'Bull' : `D${target}`}</div>
@@ -590,19 +613,7 @@ function BobsScreen({ id }: { id: string }) {
             </div>
           )}
           <p className="muted small">{state.pending.length ? `Dart ${state.pending.length + 1} of 3` : 'Count your hits, or enter each dart (the Board shows where they land):'}</p>
-          <DartInput
-            target={bobsAim(target)}
-            onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: bobsAim(target), ...(at ? { at } : {}) })}
-            onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
-          />
-          {state.rounds.length > 0 && (
-            <ul className="review">
-              {[...state.rounds].reverse().slice(0, 5).map((r, i) => (
-                <li key={i}><span>{r.target === 25 ? 'Bull' : `D${r.target}`}</span><span className="muted small">{r.hits} hit{r.hits === 1 ? '' : 's'}</span><strong>{r.score}</strong></li>
-              ))}
-            </ul>
-          )}
-        </>
+        </PlayArea>
       )}
     </div>
   );
@@ -616,35 +627,40 @@ function CricketScreen({ id }: { id: string }) {
   if (!session || !state) return <Missing />;
   const sum = cricket.summary(state);
   const winner = state.winner !== null ? state.players[state.winner]!.name : null;
+  const table = (
+    <div className="table-wrap">
+      <table className="cricket" aria-label="Cricket board">
+        <thead><tr><th />{state.players.map((p, i) => <th key={i} className={i === state.current ? 'on' : ''}>{p.name}</th>)}</tr></thead>
+        <tbody>
+          {CRICKET_NUMBERS.map((n) => (
+            <tr key={n}>
+              <th>{n === 25 ? 'Bull' : n}</th>
+              {state.players.map((p, i) => {
+                const m = p.marks[n] ?? 0;
+                return <td key={i} aria-label={`${p.name}, ${n === 25 ? 'bull' : n}: ${m >= 3 ? 'closed' : `${m} mark${m === 1 ? '' : 's'}`}`}>{MARK[m]}</td>;
+              })}
+            </tr>
+          ))}
+          <tr><th>Points</th>{state.players.map((p, i) => <td key={i} className="num">{p.points}</td>)}</tr>
+        </tbody>
+      </table>
+    </div>
+  );
   return (
     <div className="page drill game">
       <div className="drill-bar">
         <span className="muted small">Cricket</span>
         <span className="score-pill">{state.players[state.current]!.name} · dart {state.visitDarts.length + 1}</span>
       </div>
-      <div className="table-wrap">
-        <table className="cricket" aria-label="Cricket board">
-          <thead><tr><th />{state.players.map((p, i) => <th key={i} className={i === state.current ? 'on' : ''}>{p.name}</th>)}</tr></thead>
-          <tbody>
-            {CRICKET_NUMBERS.map((n) => (
-              <tr key={n}>
-                <th>{n === 25 ? 'Bull' : n}</th>
-                {state.players.map((p, i) => {
-                  const m = p.marks[n] ?? 0;
-                  return <td key={i} aria-label={`${p.name}, ${n === 25 ? 'bull' : n}: ${m >= 3 ? 'closed' : `${m} mark${m === 1 ? '' : 's'}`}`}>{MARK[m]}</td>;
-                })}
-              </tr>
-            ))}
-            <tr><th>Points</th>{state.players.map((p, i) => <td key={i} className="num">{p.points}</td>)}</tr>
-          </tbody>
-        </table>
-      </div>
       {winner ? (
+        <>
+        {table}
         <Done title={`${winner === 'You' ? 'You win' : `${winner} wins`}!`} again="play/cricket" session={session}>
           <p className="muted">Marks per round: {sum.marksPerRound === null ? '–' : (sum.marksPerRound as number).toFixed(2)}</p>
         </Done>
+        </>
       ) : (
-        <DartInput onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}) })} onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined} />
+        <PlayArea input={<DartInput onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}) })} onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined} />}>{table}</PlayArea>
       )}
     </div>
   );

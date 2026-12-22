@@ -14,6 +14,7 @@ import { strategyOptions } from '@dft/modes';
 import { DecisionTree } from '../explore/DecisionTree';
 import { NewBests } from '../../components/NewBests';
 import { startGame, useGame } from './session';
+import { PlayArea } from '../../components/PlayArea';
 
 const MAX_START = { 1: 170, 2: 340, 3: 501 } as const;
 const ON_MISS: [OneTwentyOneConfig['onMiss'], string][] = [['safe', 'Back to your last checkout'], ['stay', 'Same target again'], ['start', 'Back to the start']];
@@ -122,33 +123,40 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
   return (
     <div className="page drill game">
       {head}
-      {last && <p className={`ladder-last ${state.history.at(-1)!.checkedOut ? 'ok' : 'miss'}`} role="status" aria-label="Last target">{last}</p>}
-      <div className="target">
-        <div className="muted small">Target <strong aria-label="Target">{state.target}</strong>{state.safe !== state.target && <> · last checkout {state.safe}</>}</div>
-        <div className="target-score" aria-label="Remaining">{cur.remaining}</div>
-        <div className="muted small" aria-label="Visit">Visit {cur.visit} of {c.visits}</div>
-        <div className="darts-left" aria-label={`${cur.dartsLeft} darts left`}>
-          {Array.from({ length: 3 }, (_, i) => <span key={i} className={`dot ${i < inVisit ? 'used' : ''}`} />)}
+      <PlayArea
+        input={(
+          <DartInput
+            {...(plan?.[0] ? { target: plan[0] } : {})}
+            onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })}
+            onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
+          />
+            )}
+        after={(
+          <div className="row actions">
+            <button className="ghost" onClick={() => dispatch({ type: 'end' })}>End game</button>
+          </div>
+            )}
+      >
+        {last && <p className={`ladder-last ${state.history.at(-1)!.checkedOut ? 'ok' : 'miss'}`} role="status" aria-label="Last target">{last}</p>}
+        <div className="target">
+          <div className="muted small">Target <strong aria-label="Target">{state.target}</strong>{state.safe !== state.target && <> · last checkout {state.safe}</>}</div>
+          <div className="target-score" aria-label="Remaining">{cur.remaining}</div>
+          <div className="muted small" aria-label="Visit">Visit {cur.visit} of {c.visits}</div>
+          <div className="darts-left" aria-label={`${cur.dartsLeft} darts left`}>
+            {Array.from({ length: 3 }, (_, i) => <span key={i} className={`dot ${i < inVisit ? 'used' : ''}`} />)}
+          </div>
+          {inVisit > 0 && <div className="thrown"><RouteChips route={cur.thrown.slice(-inVisit)} size="sm" /></div>}
         </div>
-        {inVisit > 0 && <div className="thrown"><RouteChips route={cur.thrown.slice(-inVisit)} size="sm" /></div>}
-      </div>
-      <div className="plan">
-        <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
-        <RouteChips route={plan} placeholder="No finish this visit: leave a good score" />
-        <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
-        <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
-      </div>
-      {why && explanation && <RouteExplainer explanation={explanation} />}
-      {why && !explanation && <p className="muted small">No finish with the darts left in this visit: score so the next visit starts on a finish.</p>}
-      {tree && explanation && settings && <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(c)} explanation={explanation} />}
-      <DartInput
-        {...(plan?.[0] ? { target: plan[0] } : {})}
-        onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })}
-        onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
-      />
-      <div className="row actions">
-        <button className="ghost" onClick={() => dispatch({ type: 'end' })}>End game</button>
-      </div>
+        <div className="plan">
+          <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
+          <RouteChips route={plan} placeholder="No finish this visit: leave a good score" />
+          <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
+          <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
+        </div>
+        {why && explanation && <RouteExplainer explanation={explanation} />}
+        {why && !explanation && <p className="muted small">No finish with the darts left in this visit: score so the next visit starts on a finish.</p>}
+        {tree && explanation && settings && <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(c)} explanation={explanation} />}
+      </PlayArea>
     </div>
   );
 }

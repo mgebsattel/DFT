@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-22)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§47.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§48.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 391 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–32 done, phase 5 is
+- **Checks:** 405 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–33 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -100,9 +100,11 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 30 | Leg timeline (X01 end of game): score left per visit against darts, leg by leg, who led, visit-by-visit table (§45) |
 | 31 | Safe saving (settings patches, failed-save note, error boundary, damaged sessions) and a 4× faster leg engine (§46) |
 | 32 | Strategy preview with your real scatter; preview and finish map in a worker; sessions read once; pages on demand (§47) |
+| 33 | Tablet landscape: input beside the scores in games, other pages in columns (§48) |
 
 ### Notes on recent work
 
+- **Wide layout (phase 33):** play screens go through `PlayArea`; pages in two halves use `.split`. All wide rules sit in one media query at the end of `styles.css`; everything outside it is the phone layout.
 - **Sessions (phase 32):** the app's `repos.sessions.list()` comes from memory after the first read. Don't change the rows; writes that bypass the app's repositories need `refresh()`. New slow analyses go into `workers/tasks.ts`.
 - **Settings (phase 31):** change them with `settings.update({ field })` or the patch function from `useSettings()`, never `save({ ...settings, … })`. `save` is for imports. A new mode must be added to `MODES` in `packages/modes/src/readable.ts`.
 

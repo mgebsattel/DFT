@@ -12,6 +12,7 @@ import { modelOf } from '../../app/plan';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { startGame, useGame } from './session';
 import { NewBests } from '../../components/NewBests';
+import { PlayArea } from '../../components/PlayArea';
 
 /** 180 → "180", 131.5 → "131.5". */
 const avg = (v: number | null) => (v === null ? '–' : String(Math.round(v * 10) / 10));
@@ -147,33 +148,40 @@ export function ScoringScreen({ id }: { id: string }) {
   return (
     <div className="page drill game">
       {head}
-      <div className="target">
-        <div className="muted small">Average</div>
-        <div className="target-score" aria-label="Average">{avg(sum.average)}</div>
-        <div className="muted small">
-          This visit <strong aria-label="This visit">{inVisit?.total ?? 0}</strong>
-          {prev && <> · last {prev.total}</>}
-          {sum.tons > 0 && <> · 100+ ×{sum.tons}</>}
-          {sum.maxes > 0 && <> · 180 ×{sum.maxes}</>}
+      <PlayArea
+        input={(
+          <DartInput
+            target={current}
+            onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: current, ...(at ? { at } : {}) })}
+            onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
+          />
+            )}
+        after={(
+          <div className="row actions">
+            <button className="ghost" onClick={() => dispatch({ type: 'end' })}>End</button>
+          </div>
+            )}
+      >
+        <div className="target">
+          <div className="muted small">Average</div>
+          <div className="target-score" aria-label="Average">{avg(sum.average)}</div>
+          <div className="muted small">
+            This visit <strong aria-label="This visit">{inVisit?.total ?? 0}</strong>
+            {prev && <> · last {prev.total}</>}
+            {sum.tons > 0 && <> · 100+ ×{sum.tons}</>}
+            {sum.maxes > 0 && <> · 180 ×{sum.maxes}</>}
+          </div>
+          <div className="darts-left" aria-label={`${3 - (inVisit?.darts.length ?? 0)} darts left`}>
+            {Array.from({ length: 3 }, (_, i) => <span key={i} className={`dot ${i < (inVisit?.darts.length ?? 0) ? 'used' : ''}`} />)}
+          </div>
+          {inVisit && <div className="thrown"><RouteChips route={inVisit.darts.map((d) => d.hit)} size="sm" /></div>}
         </div>
-        <div className="darts-left" aria-label={`${3 - (inVisit?.darts.length ?? 0)} darts left`}>
-          {Array.from({ length: 3 }, (_, i) => <span key={i} className={`dot ${i < (inVisit?.darts.length ?? 0) ? 'used' : ''}`} />)}
+        <div className="segmented aim-switch" role="group" aria-label="Aim">
+          {offered.map((a) => (
+            <button key={a} type="button" className={a === current ? 'on' : ''} aria-pressed={a === current} aria-label={`Aim ${a}`} onClick={() => setAim(a)}>{a}</button>
+          ))}
         </div>
-        {inVisit && <div className="thrown"><RouteChips route={inVisit.darts.map((d) => d.hit)} size="sm" /></div>}
-      </div>
-      <div className="segmented aim-switch" role="group" aria-label="Aim">
-        {offered.map((a) => (
-          <button key={a} type="button" className={a === current ? 'on' : ''} aria-pressed={a === current} aria-label={`Aim ${a}`} onClick={() => setAim(a)}>{a}</button>
-        ))}
-      </div>
-      <DartInput
-        target={current}
-        onDart={(hit, at) => dispatch({ type: 'dart', hit, aim: current, ...(at ? { at } : {}) })}
-        onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
-      />
-      <div className="row actions">
-        <button className="ghost" onClick={() => dispatch({ type: 'end' })}>End</button>
-      </div>
+      </PlayArea>
     </div>
   );
 }

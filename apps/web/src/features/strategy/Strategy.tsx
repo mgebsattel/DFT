@@ -114,6 +114,8 @@ export function Strategy() {
       <h1>Your strategy</h1>
       <p className="muted">Recommendations in drills and lookups follow these settings.</p>
 
+      <div className="split">
+      <div>
       <fieldset>
         <legend>Engine</legend>
         <Segmented
@@ -191,6 +193,8 @@ export function Strategy() {
         <button type="button" className="ghost" onClick={() => change(() => setWeights(standard))}>Reset to standard</button>
       </fieldset>
 
+      </div>
+      <div className="strategy-side">
       <YourDoublesInRoutes />
 
       <section className="explainer" aria-label="Preview">
@@ -222,6 +226,9 @@ export function Strategy() {
           </>
         )}
       </section>
+
+      </div>
+      </div>
 
       <div className="row actions sticky-actions">
         <button className="primary" onClick={() => void onSave()}>Save</button>

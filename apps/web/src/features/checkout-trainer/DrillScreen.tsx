@@ -14,6 +14,7 @@ import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 import { describeConfig } from './describe';
 import { DecisionTree } from '../explore/DecisionTree';
+import { PlayArea } from '../../components/PlayArea';
 
 type DrillSession = SessionRecord<CheckoutDrillConfig, DrillEvent>;
 
@@ -107,13 +108,13 @@ function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; dra
       p.setDraft([]);
     };
     return (
-      <>
+      <PlayArea input={<DartPad disabled={full} onDart={(l) => p.setDraft([...p.draft, l])} />}>
         <div className="target">
           <div className="target-score" aria-label="Finish">{cur.score}</div>
           <div className="muted">{p.cfg.dartsPerVisit} dart{p.cfg.dartsPerVisit === 1 ? '' : 's'} in hand · which route do you take?</div>
         </div>
         <div className="draft">
-          <RouteChips route={p.draft} size="lg" placeholder="Tap your darts below" />
+          <RouteChips route={p.draft} size="lg" placeholder="Tap your darts" />
         </div>
         {p.draft.length > 0 && <p className="draft-left" role="status" aria-label="Remaining">{draftLeft(cur.score, p.draft, p.cfg.dartsPerVisit, p.cfg.outRule)}</p>}
         <div className="row actions">
@@ -121,8 +122,7 @@ function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; dra
           <button disabled={p.draft.length === 0} onClick={() => p.setDraft(p.draft.slice(0, -1))}>Remove last</button>
           <button className="ghost" onClick={() => { p.setDraft([]); p.dispatch({ type: 'skip' }); }}>Show me</button>
         </div>
-        <DartPad disabled={full} onDart={(l) => p.setDraft([...p.draft, l])} />
-      </>
+      </PlayArea>
     );
   }
 
@@ -132,7 +132,7 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
     const [tree, setTree] = useState(false);
     const explanation = p.why || tree ? checkoutDrill.explainCurrent(p.state) : null;
     return (
-      <>
+      <PlayArea input={<DartInput {...(plan?.[0] ? { target: plan[0] } : {})} onDart={(hit, at) => p.dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />}>
         <div className="target">
           {cur.remaining !== cur.score && <div className="muted small">from {cur.score}</div>}
           {visitsPerFinish(p.cfg) > 1 && <div className="muted small" aria-label="Visit">Visit {cur.visit ?? 1} of {visitsPerFinish(p.cfg)}</div>}
@@ -161,8 +161,7 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
         {tree && explanation && (
           <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(p.cfg)} explanation={explanation} />
         )}
-        <DartInput {...(plan?.[0] ? { target: plan[0] } : {})} onDart={(hit, at) => p.dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
-      </>
+      </PlayArea>
     );
 }
 
@@ -204,7 +203,7 @@ function SimRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; disp
     p.dispatch({ type: 'dart', hit: simulatedDart(p.state, target), aim: target });
   };
   return (
-    <>
+    <PlayArea input={<DartInput aim onDart={(target) => aim(target)} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />}>
       <div className="target">
         {cur.remaining !== cur.score && <div className="muted small">from {cur.score}</div>}
         {visitsPerFinish(p.cfg) > 1 && <div className="muted small" aria-label="Visit">Visit {cur.visit ?? 1} of {visitsPerFinish(p.cfg)}</div>}
@@ -223,8 +222,7 @@ function SimRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; disp
         <span className="muted small">Where do you aim?{inVisit > 0 && last && last.hit !== last.aim ? ' Re-plan from here.' : ''}</span>
         {hint ? <RouteChips route={best} size="sm" placeholder="no finish this visit" /> : <button className="ghost small" onClick={() => setHint(true)}>Hint</button>}
       </div>
-      <DartInput aim onDart={(target) => aim(target)} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />
-    </>
+    </PlayArea>
   );
 }
 

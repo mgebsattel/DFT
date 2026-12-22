@@ -164,7 +164,7 @@ function TopTargets({ map, fmt, unit }: { map: Map2D; fmt(v: number): string; un
           {rows.map((r) => <tr key={label(r.t)}><th scope="row">{label(r.t)}</th><td>{fmt(r.v)}</td></tr>)}
         </tbody>
       </table>
-      <p className="muted small">Big singles are read at the outer single. The map above shows the spots in between.</p>
+      <p className="muted small">Big singles are read at the outer single. The map shows the spots in between.</p>
     </section>
   );
 }

@@ -15,6 +15,7 @@ import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 import { strategyConfig } from '../../app/profile';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
+import { PlayArea } from '../../components/PlayArea';
 
 type SetupSession = SessionRecord<SetupDrillConfig, SetupEvent>;
 
@@ -126,19 +127,18 @@ export function SetupScreen({ id }: { id: string }) {
         <SetupFeedback round={round} config={cfg} onNext={() => setFeedbackFor(null)} onUndo={() => dispatch({ type: 'undo' })} />
       ) : state.current ? (
         cfg.style === 'quiz' ? (
-          <>
+          <PlayArea input={<DartPad disabled={draft.length >= 3} onDart={(l) => setDraft([...draft, l])} />}>
             <div className="target">
               <div className="target-score" aria-label="Start score">{state.current.start}</div>
               <div className="muted">No finish this visit · what do you aim for?</div>
             </div>
-            <div className="draft"><RouteChips route={draft} size="lg" placeholder="Tap your three aims below" /></div>
+            <div className="draft"><RouteChips route={draft} size="lg" placeholder="Tap your three aims" /></div>
             <div className="row actions">
               <button className="primary" disabled={draft.length === 0} onClick={() => { dispatch({ type: 'answer', aims: draft }); setDraft([]); }}>Check</button>
               <button disabled={draft.length === 0} onClick={() => setDraft(draft.slice(0, -1))}>Remove last</button>
               <button className="ghost" onClick={() => { setDraft([]); dispatch({ type: 'skip' }); }}>Show me</button>
             </div>
-            <DartPad disabled={draft.length >= 3} onDart={(l) => setDraft([...draft, l])} />
-          </>
+          </PlayArea>
         ) : (
           <BoardSetup state={state} why={why} setWhy={setWhy} dispatch={dispatch} />
         )
@@ -153,7 +153,7 @@ function BoardSetup({ state, why, setWhy, dispatch }: { state: SetupDrillState; 
   const cur = state.current!;
   const advice = setupDrill.adviceNow(state)!;
   return (
-    <>
+    <PlayArea input={<DartInput {...(advice.aims[0] ? { target: label(advice.aims[0]) } : {})} onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(advice.aims[0] ? { aim: label(advice.aims[0]) } : {}) })} onUndo={cur.thrown.length ? () => dispatch({ type: 'undo' }) : undefined} />}>
       <div className="target">
         {cur.remaining !== cur.start && <div className="muted small">from {cur.start}</div>}
         <div className="target-score" aria-label="Remaining">{cur.remaining}</div>
@@ -169,8 +169,7 @@ function BoardSetup({ state, why, setWhy, dispatch }: { state: SetupDrillState; 
         <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
       </div>
       {why && <SetupAdvicePanel advice={advice} />}
-      <DartInput {...(advice.aims[0] ? { target: label(advice.aims[0]) } : {})} onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(advice.aims[0] ? { aim: label(advice.aims[0]) } : {}) })} onUndo={cur.thrown.length ? () => dispatch({ type: 'undo' }) : undefined} />
-    </>
+    </PlayArea>
   );
 }
 

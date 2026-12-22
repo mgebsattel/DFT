@@ -90,6 +90,7 @@ export function FinishMap() {
           : <span className="muted">Nothing played yet in this view: tap a finish or a row to practise it.</span>}
       </p>
 
+      <div className="split wide-first">
       <section className="fm-grid" aria-label="Finish map">
         {ROWS.map((r) => {
           const from = Math.max(2, r), to = r === 160 ? 170 : r + 9;
@@ -120,9 +121,11 @@ export function FinishMap() {
         })}
       </section>
 
-      <div ref={detail}>
+      <div ref={detail} className="stay">
+      {!sel && <p className="muted wide-only">Tap a finish or a row to see your numbers and practise it.</p>}
       {sel?.kind === 'score' && <ScoreDetail cell={at(sel.score)!} layer={layer} route={bestRoute(sel.score, 3, optionsFromSettings(settings))?.map(label) ?? null} onPractise={() => void practise(sel.score, sel.score)} />}
       {sel?.kind === 'row' && <RowDetail range={mapRange(cells, sel.from, sel.to)} layer={layer} onPractise={() => void practise(sel.from, sel.to)} />}
+      </div>
       </div>
     </div>
   );

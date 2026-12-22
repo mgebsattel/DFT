@@ -69,6 +69,8 @@ export function Stats() {
           onChange={(v) => setView(v as 'board' | 'quiz')}
         />
       </div>
+      <div className="split">
+      <div>
       {played.length === 0 ? (
         <p className="muted">{view === 'board'
           ? 'No finishes thrown at the board yet: quiz answers and simulated checkouts don\'t count here. Play the checkout trainer at the board (enter your darts) and they show up here.'
@@ -95,7 +97,9 @@ export function Stats() {
 
         </>
       )}
+      </div>
 
+      <div>
       <section aria-label="All finishes">
         <h2>All finishes</h2>
         <div className="heat" role="list">
@@ -143,13 +147,15 @@ export function Stats() {
           </>
         )}
       </section>
+      </div>
+      </div>
     </div>
   );
 }
 
 function InsightsLink() {
   return (
-    <>
+    <div className="link-grid">
       <a className="insights-link card" href="#/insights">
         <strong>Insights →</strong>
         <span className="muted small">What your darts say about your game: weak doubles, costly choices, how you miss, pressure.</span>
@@ -186,6 +192,6 @@ function InsightsLink() {
         <strong>Finish map →</strong>
         <span className="muted small">Every finish 2–170: where you check out better or worse than your scatter predicts. Tap to practise.</span>
       </a>
-    </>
+    </div>
   );
 }

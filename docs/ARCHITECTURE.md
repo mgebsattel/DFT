@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–32 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§47).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–33 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§48).
 
 ## 1. Goals
 
@@ -302,6 +302,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **30 – Leg timeline** ✅ | X01 end of game (also opened from History): each player's score left against darts thrown, leg by leg, with who threw first, how the leg was won, rounds ahead and lead changes, and a visit-by-visit table |
 | **31 – Safe saving & faster leg engine** ✅ | Settings change field by field, so two changes can't undo each other; a note with "Try again" when darts can't be saved; a broken page keeps the menu; damaged sessions are left out of imports and can be deleted in History; leg engine about 4× faster, and right for a score of 1 in straight out |
 | **32 – True preview & less work per page** ✅ | The Strategy preview uses the scatter the advice uses; preview and finish map run in a worker; sessions are read from the device once; backup file only when due; analysis pages load when opened |
+| **33 – Tablet landscape layout** ✅ | On an iPad in landscape (and on computers) games show scores and hints on the left and the input on the right, without scrolling; the other pages use two or three columns; phones unchanged |
 
 ## 13. Key design decisions (summary)
 
@@ -1099,3 +1100,14 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Pages on demand.** The 14 analysis and settings pages are separate files, precached for offline use. Play, training, Explore and History stay in the main file, so a game never waits for a download. If a page's file can't be loaded, the error page asks for a reload (`lazyPage`).
 - **Measured** (production build, Mac, 1,000 generated sessions, each page opened once after the app had loaded): finish map 0.8 s with no long task on the main thread; Strategy preview 1.6 s including its 0.35 s pause, longest task 79 ms; Home and History under 50 ms. No page read the session list again. Not measured: starting the app with that history, and a phone.
 - **Specs.** `tests/roadmap/phase-32-speed.test.ts` and `apps/web/test/phase-32-ui.test.tsx`.
+
+## 48. Phase 33 status (2026-12-22)
+
+**Tablet landscape layout.** Before, an iPad showed the phone's 760 px column, and Undo was below the screen in a game.
+
+- **When it applies.** One media query at the end of `styles.css`: at least 900 px wide, 600 px high, landscape. A phone on its side is too low, and an iPad in portrait or in a narrow split view too narrow: both keep the phone layout. Computers get the wide layout.
+- **Play screens** use `PlayArea` (`components/PlayArea.tsx`): children (what you read), `input` (what you tap) and `after`. On a phone they follow each other as before. In landscape the read side is on the left and the input stays in view on the right. The board is as large as the height allows (`--bar` is the top bar's height; it is taller in the installed app). A new play screen should use `PlayArea` too.
+- **Other pages.** `.split` puts its two children side by side: Home, Explore, Strategy (the effect beside the sliders), Stats, History, Finish map (details beside the grid). Insights, Your board, Where to aim and the game setups are arranged by CSS alone. Trends, Compare, Your legs and similar pages stay one readable column.
+- **Turning the installed app** is allowed: the manifest's `orientation` is `any` (it was `portrait`).
+- **Checked in the browser** (Chromium): all ten play screens at 1024×650 with pad and board fit without scrolling; the main pages at 1180×760; page heights at phone width equal to before on 27 pages; 932×430 and 820×1180 keep the phone layout. Not checked on a real iPad.
+- **Specs.** `apps/web/test/phase-33-ui.test.tsx`.

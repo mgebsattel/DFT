@@ -42,10 +42,10 @@ export function Explore({ initialScore }: { initialScore?: number }) {
         </label>
       </div>
       {e ? (
-        <>
-          <RouteExplainer explanation={e} alternatives={6} />
-          <DecisionTree score={score} darts={darts} opts={opts} explanation={e} />
-        </>
+        <div className="split">
+          <div><RouteExplainer explanation={e} alternatives={6} /></div>
+          <div><DecisionTree score={score} darts={darts} opts={opts} explanation={e} /></div>
+        </div>
       ) : setup ? (
         <>
           <p className="muted small">{score > 170 ? `${score} is out of reach this visit` : `${score} has no finish with ${darts} dart${darts === 1 ? '' : 's'}`}: here's how to set one up.</p>

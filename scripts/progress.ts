@@ -53,6 +53,7 @@ const PHASES: Record<number, string> = {
   30: 'Leg timeline',
   31: 'Safe saving & faster leg engine',
   32: 'True preview & less work per page',
+  33: 'Tablet landscape layout',
 };
 
 const root = join(import.meta.dirname, '..');

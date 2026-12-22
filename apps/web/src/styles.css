@@ -699,3 +699,83 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 .tl-dot.bust { fill: var(--surface); stroke: var(--red); stroke-width: 2; }
 .tl-table td.bust { color: var(--red); }
 .tl-table td.checkout { color: var(--green); font-weight: 600; }
+
+/* Home: the plan keeps its gap to the week card when the two sit in separate halves. */
+.home .split > * + * > .card:first-child { margin-top: 1rem; }
+.wide-only { display: none; }
+
+/*
+ * Tablets in landscape, and computers (phase 33). Phones turned sideways are lower than 600 px and keep the phone
+ * layout. --bar: height of the sticky top bar, so things that stay in view sit below it.
+ */
+@media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) {
+  :root { --bar: calc(4rem + env(safe-area-inset-top)); }
+  .app { max-width: 1280px; }
+  .topbar { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .topbar nav a { min-height: 2.75rem; padding: 0.5rem 1rem; }
+  main { padding: 0.8rem 1.5rem 2rem; }
+  .wide-only { display: block; }
+
+  /* Text pages keep a readable width; pages in two halves use all of it. */
+  .page { max-width: 760px; margin: 0 auto; }
+  .page:has(> .split, > .play-area), .page.home, .page.play, .page.stats-page, .page.explore, .page.insights-page,
+  .page.setup:has(fieldset ~ fieldset), .page.board-page, .page.aim-page { max-width: none; }
+
+  .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+  .split.wide-first { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .split.narrow-first { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .split > * > :first-child, .home .split > * + * > .card:first-child { margin-top: 0; }
+  .split > .stay, .split.narrow-first > :first-child { position: sticky; top: calc(var(--bar) + 0.8rem); }
+
+  /* Playing: read on the left, tap on the right, all without scrolling. */
+  .play-area { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; column-gap: 1.5rem; align-items: start; }
+  .play-info, .play-after { grid-column: 1; }
+  .play-input { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: calc(var(--bar) + 0.8rem); }
+  .play-info > :first-child { margin-top: 0; }
+  .play-info .player-score { font-size: 4.5rem; }
+  .play-info .player-name { font-size: 1.15rem; }
+  .play-info .target-score { font-size: clamp(7rem, 22vh, 11rem); }
+  .play-info .plan .chip, .play-info .thrown .chip { font-size: 1.35rem; padding: 0.35rem 0.75rem; }
+  .play-info .segmented button { min-height: 44px; }
+
+  .dart-input { grid-template-columns: 1fr auto; align-items: center; }
+  .dart-input > :not(.segmented, .zoom-toggle) { grid-column: 1 / -1; }
+  .dart-input > .zoom-toggle { margin: 0; }
+  .dart-input > .segmented button { min-height: 44px; }
+  .dart-input > .actions { margin: 0; }
+  /* As big as fits under the top bar, the game's title line and the input switch, with Undo below it. */
+  .play-input .dartboard { max-width: min(100%, calc(100dvh - var(--bar) - 11.2rem)); }
+  .play-input .dartpad-numbers button { min-height: clamp(52px, 9.5dvh, 88px); font-size: 1.5rem; }
+  .play-input .dartpad-mods button, .play-input .dartpad-extra button { min-height: clamp(48px, 7dvh, 64px); font-size: 1.1rem; }
+  .play-input .total-keys button { min-height: clamp(52px, 9.5dvh, 84px); font-size: 1.5rem; }
+
+  /* Setting up a game: the groups of options side by side. */
+  .page.setup:has(fieldset ~ fieldset) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1.5rem; align-items: start; }
+  .page.setup:has(fieldset ~ fieldset) > * { grid-column: 1 / -1; margin-top: 0; margin-bottom: 0; }
+  .page.setup:has(fieldset ~ fieldset) > fieldset { grid-column: auto; }
+  /* Three groups: the first (tallest) beside the other two. */
+  .page.setup > fieldset:first-of-type:nth-last-of-type(3) { grid-row: span 2; }
+
+  /* Analysis pages */
+  .explore .compare .meter { width: 2rem; }
+  .explore .compare :is(th, td) { padding-left: 0.25rem; padding-right: 0.25rem; }
+  .aim-page .aim-map svg { max-width: min(480px, calc(100dvh - var(--bar) - 20rem)); }
+  .link-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+  .link-grid > .card { margin: 0; align-content: start; }
+  .strategy-side { display: flex; flex-direction: column; }
+  .strategy-side > .explainer { order: -1; margin-top: 0; }
+  .insights-page { columns: 2; column-gap: 1.5rem; }
+  .insights-page > .row.spread, .insights-page > p { column-span: all; }
+  .insights-page > section { break-inside: avoid; margin: 0 0 1rem; }
+  .insights-page > section.card + .card { margin-top: 0; }
+  .your-board:has(> .throw-board) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
+  .your-board > .throw-board { grid-row: 1 / span 6; }
+  .your-board > .throw-board .dartboard { max-width: min(100%, calc(100dvh - var(--bar) - 11.2rem)); }
+  .your-board > :not(.throw-board) { grid-column: 2; }
+  .aim-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; align-items: start; }
+  .aim-page > * { grid-column: 1 / -1; }
+  .aim-page > .card { grid-column: auto; margin-top: 0; }
+}
+@media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) and (display-mode: standalone) {
+  :root { --bar: calc(4.9rem + env(safe-area-inset-top)); }
+}
