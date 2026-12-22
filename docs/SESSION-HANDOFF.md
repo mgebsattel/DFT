@@ -176,6 +176,8 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 
 ### Known limitations
 
+- **npm override (2026-12-22):** `package.json` forces `workbox-build` (inside `vite-plugin-pwa`) onto `glob@^15.0.9`. Its own range `glob@^11` brings a `minimatch@10` with security advisories, and Dependabot couldn't update it. `workbox-build` only calls `globSync`, which glob 15 still has (the build precaches the same 11 files). Remove the override once `workbox-build` depends on glob 14 or newer itself.
+
 - The leg engine assumes the same throw model for every dart.
 - The Standard engine's route quality is 93.8% against the reference chart. The disagreements are listed by `npm run progress`.
 
