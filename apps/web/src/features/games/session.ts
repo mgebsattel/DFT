@@ -25,7 +25,7 @@ export function useGame<C, S, E extends { type: string }>(id: string, mode: Game
     const next = replay(mode, s.config, events);
     const updated = { ...s, events, updatedAt: Date.now(), finished: mode.isFinished(next), summary: mode.summary(next) };
     setSession(updated);
-    void sessions.save(updated as SessionRecord);
+    sessions.save(updated as SessionRecord).catch(() => {}); // SaveNotice says so and can try again
   }
   const canUndo = !!session && session.events.length > 0;
   return { session, state, dispatch, canUndo, events: session?.events ?? [] };

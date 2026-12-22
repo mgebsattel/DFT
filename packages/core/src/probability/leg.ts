@@ -6,12 +6,18 @@
  * Scores only go down, so starts are solved in increasing order. Within a start's own visit the value depends on
  * itself (all three darts can miss, or bust), so each start is solved by a few Newton steps on that one number,
  * carrying the derivative along with the value.
+ *
+ * A state that can't bust with the darts left never comes back to the visit's start, so its value is the same in every
+ * visit: it is worked out once and shared by all higher starts (phase 31). Only the starts themselves and low scores
+ * are solved per visit.
  */
 import { ALL_TARGETS, isDouble, isTreble, label, scoreOf, type Segment } from '../board/segment';
 import type { OutRule } from '../rules/x01-rules';
 import type { ThrowModel } from './throw-model';
 
 export const LEG_MAX_SCORE = 1001;
+/** The most one dart can score (T20). */
+const MAX_DART = 60;
 
 interface AimTable { readonly aim: Segment; readonly aimScore: number; readonly seg: readonly Segment[]; readonly p: Float64Array; readonly score: Int16Array; readonly fin: Uint8Array }
 
@@ -51,15 +57,17 @@ export function legSolver(model: ThrowModel, outRule: OutRule = 'double'): LegSo
   });
 
   const V = new Float64Array(LEG_MAX_SCORE + 1).fill(NaN);
-  let solvedUpTo = 1;
+  let solvedUpTo = minLeft - 1;
 
   // Scratch arrays for one visit's states, indexed r·4 + d; `stamp` marks which entries belong to the current solve.
   const size = (LEG_MAX_SCORE + 1) * 4;
   const memoV = new Float64Array(size);
   const memoD = new Float64Array(size);
-  const memoAim = new Int16Array(size);
   const stamp = new Uint32Array(size);
   let gen = 0;
+  // Values of states that don't depend on the visit's start (NaN = not worked out yet).
+  const sharedV = new Float64Array(size).fill(NaN);
+  const isShared = (r: number, d: number, start: number) => r < start && r - MAX_DART * d >= minLeft;
 
   /** Value and d(value)/dx of (r, d) within a visit from `start`, where x = V(start) (unknown while solving it). */
   function solveVisit(start: number, x: number) {
@@ -74,7 +82,9 @@ export function legSolver(model: ThrowModel, outRule: OutRule = 'double'): LegSo
       }
       const k = r * 4 + d;
       if (stamp[k] === g) { outD = memoD[k]!; return memoV[k]!; }
-      let best = Infinity, bestD = 0, bestI = 0, bestScore = -1;
+      const shared = isShared(r, d, start);
+      if (shared && !Number.isNaN(sharedV[k]!)) { outD = 0; return sharedV[k]!; }
+      let best = Infinity, bestD = 0, bestScore = -1;
       for (let i = 0; i < tables.length; i++) {
         const t = tables[i]!;
         const ps = t.p, sc = t.score, fin = t.fin;
@@ -88,9 +98,10 @@ export function legSolver(model: ThrowModel, outRule: OutRule = 'double'): LegSo
           v += p * a; dv += p * outD;
         }
         const aimScore = t.aimScore;
-        if (v < best - 1e-12 || (Math.abs(v - best) <= 1e-12 && aimScore > bestScore)) { best = v; bestD = dv; bestI = i; bestScore = aimScore; }
+        if (v < best - 1e-12 || (Math.abs(v - best) <= 1e-12 && aimScore > bestScore)) { best = v; bestD = dv; bestScore = aimScore; }
       }
-      stamp[k] = g; memoV[k] = best; memoD[k] = bestD; memoAim[k] = bestI;
+      stamp[k] = g; memoV[k] = best; memoD[k] = bestD;
+      if (shared) sharedV[k] = best;
       outD = bestD;
       return best;
     };
@@ -131,7 +142,7 @@ export function legSolver(model: ThrowModel, outRule: OutRule = 'double'): LegSo
     solveVisit(start, V[start]!);
     const n = (start + 1) * 4;
     t = new Float64Array(n);
-    for (let k = 0; k < n; k++) t[k] = stamp[k] === gen ? memoV[k]! : NaN;
+    for (let k = 0; k < n; k++) t[k] = stamp[k] === gen ? memoV[k]! : isShared(k >> 2, k & 3, start) ? sharedV[k]! : NaN;
     visitTables.set(start, t);
     if (visitTables.size > 64) visitTables.delete(visitTables.keys().next().value!);
     return t;

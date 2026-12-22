@@ -1,7 +1,7 @@
 import { profileRepository } from './profiles';
 import {
   DEFAULT_SETTINGS, type Profile, type Repositories, type SessionQuery, type SessionRecord, type SessionRepository, type Settings,
-  type SettingsRepository,
+  SettingsListeners, type SettingsRepository,
 } from './repositories';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -30,11 +30,18 @@ export class MemorySessionRepository implements SessionRepository {
 
 export class MemorySettingsRepository implements SettingsRepository {
   private value: Settings = DEFAULT_SETTINGS;
+  private readonly listeners = new SettingsListeners();
+  readonly subscribe = this.listeners.subscribe;
   async load(): Promise<Settings> {
     return clone(this.value);
   }
   async save(settings: Settings): Promise<void> {
     this.value = clone(settings);
+    this.listeners.notify(clone(this.value));
+  }
+  async update(patch: Partial<Settings>): Promise<Settings> {
+    await this.save({ ...this.value, ...patch });
+    return clone(this.value);
   }
 }
 

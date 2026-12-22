@@ -16,7 +16,7 @@ export async function refreshCalibration(repos: Repositories, rows?: readonly Se
   const spec = fit.spec ? { sx: round(fit.spec.sx), sy: round(fit.spec.sy), bx: round(fit.spec.bx), by: round(fit.spec.by) } : null;
   const sigma = round(fit.sigma);
   if (sigma === s.throwSigma && JSON.stringify(spec) === JSON.stringify(s.throwSpec)) return false;
-  await repos.settings.save({ ...s, throwSigma: sigma, throwSpec: spec });
+  await repos.settings.update({ throwSigma: sigma, throwSpec: spec });
   return true;
 }
 
@@ -30,15 +30,15 @@ export async function refreshDoubleRatios(repos: Repositories, rows?: readonly S
   const ratios = doubleRatios(doublesReport(rows ?? await repos.sessions.list(), model));
   const next = Object.keys(ratios).length ? ratios : null;
   if (JSON.stringify(next) === JSON.stringify(s.doubleRatios ?? null)) return false;
-  await repos.settings.save({ ...s, doubleRatios: next });
+  await repos.settings.update({ doubleRatios: next });
   return true;
 }
 
-/** What the refits depend on: every session's version and the scatter settings. */
+/** What the refits depend on (every session's version, the scatter settings) and the doubles they stored. */
 function fingerprint(rows: readonly SessionRecord[], s: Settings): string {
   let sum = 0, last = 0;
   for (const r of rows) { sum = (sum + r.updatedAt) % 1e15; if (r.updatedAt > last) last = r.updatedAt; }
-  return `${rows.length}|${last}|${sum}|${s.skillSource}|${s.throwSigma}|${JSON.stringify(s.throwSpec ?? null)}`;
+  return `${rows.length}|${last}|${sum}|${s.skillSource}|${s.throwSigma}|${JSON.stringify(s.throwSpec ?? null)}|${JSON.stringify(s.doubleRatios ?? null)}`;
 }
 const lastRefit = new WeakMap<Repositories, string>();
 
@@ -60,6 +60,6 @@ export function useAutoCalibration(repos: Repositories, page: string) {
   useEffect(() => {
     // Not during a game: settings stay put while a session is being played.
     if (page === 'game' || page === 'session' || page === 'setup') return;
-    void refreshAll(repos);
+    refreshAll(repos).catch((e: unknown) => console.error('Refitting your scatter failed', e));
   }, [repos, page]);
 }

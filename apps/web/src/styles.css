@@ -25,6 +25,8 @@ a { color: var(--cream); }
 .muted { color: var(--muted); }
 .small { font-size: 0.82rem; }
 .error { color: #ff8a80; }
+.notice { background: var(--surface); border: 1px solid #ff8a80; border-radius: var(--radius); padding: 0.8rem 1rem; margin-bottom: 1rem; }
+.notice > :first-child { margin-top: 0; }
 
 button {
   font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line);

@@ -27,10 +27,10 @@ export function DartInput({ onDart, onUndo, disabled, zoom: zoomOverride, showMa
   const [marks, setMarks] = useState<LandingPoint[]>([]);
   const chosen = settings?.dartInput ?? 'pad';
   const mode = aim && chosen === 'camera' ? 'board' : chosen;
-  const choose = (m: 'pad' | 'board' | 'camera') => settings && void save({ ...settings, dartInput: m });
+  const choose = (m: 'pad' | 'board' | 'camera') => void save({ dartInput: m });
   const showMarks = marksOn && !aim;
   const zoom = zoomOverride ?? (aim ? settings?.aimZoom === true : zoomOn(settings?.boardZoom));
-  const setZoom = (on: boolean) => settings && void save(aim ? { ...settings, aimZoom: on } : { ...settings, boardZoom: on ? 'on' : 'off' });
+  const setZoom = (on: boolean) => void save(aim ? { aimZoom: on } : { boardZoom: on ? 'on' : 'off' });
   return (
     <div className="dart-input">
       <div className="segmented small" role="radiogroup" aria-label="Input">

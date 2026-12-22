@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   HEURISTIC_EVALUATORS, PROBABILITY_TIE, personalModel, SKILL_LEVELS, STANDARD_PROFILE, bestRoute, chartAgreement, customProfile, formatRoute,
   gaussianModel, hitRates, label, type EvaluatorId, type StrategyOptions, type StrategyProfile,
@@ -51,12 +51,16 @@ export function Strategy() {
   const [saved, setSaved] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
 
+  /** Changes not saved yet: settings that change meanwhile (a refit, another switch) must not reset them. */
+  const dirty = useRef(false);
+  const skillChanged = useRef(false);
   useEffect(() => {
     if (!settings) return;
+    if (!skillChanged.current) setSkill({ source: settings.skillSource, sigma: settings.throwSigma });
+    if (dirty.current) return;
     setWeights({ ...standard, ...(settings.strategyWeights as Partial<Weights> | null) });
     setFavs([...settings.favouriteDoubles]);
     setEngine(settings.engine);
-    setSkill({ source: settings.skillSource, sigma: settings.throwSigma });
   }, [settings]);
 
   // Calibration: fit the scatter to every dart logged at the board.
@@ -93,16 +97,22 @@ export function Strategy() {
 
   if (!settings) return <div className="page"><p className="muted">Loading…</p></div>;
 
-  const change = (f: () => void) => { f(); setSaved(false); };
+  const change = (f: () => void) => { f(); dirty.current = true; setSaved(false); };
+  const pickSkill = (s: { source: string; sigma: number }) => change(() => { setSkill(s); skillChanged.current = true; });
   const toggleFav = (d: number) => change(() => setFavs((f) => (f.includes(d) ? f.filter((x) => x !== d) : [...f, d].sort((a, b) => a - b))));
 
   async function onSave() {
-    await save({
-      ...settings!, favouriteDoubles: favs, strategyWeights: Object.keys(overrides).length ? overrides : null,
-      engine, throwSigma: skill.sigma, skillSource: skill.source,
-      throwSpec: skill.source === 'calibrated' ? fit?.spec ?? settings!.throwSpec : null,
+    const ok = await save({
+      favouriteDoubles: favs, strategyWeights: Object.keys(overrides).length ? overrides : null,
+      engine,
+      // Only a level picked here: otherwise the stored scatter may be newer (refitted from your darts).
+      ...(skillChanged.current ? {
+        throwSigma: skill.sigma, skillSource: skill.source,
+        throwSpec: skill.source === 'calibrated' ? fit?.spec ?? settings!.throwSpec : null,
+      } : {}),
     });
-    setSaved(true);
+    if (ok) { dirty.current = false; skillChanged.current = false; }
+    setSaved(ok);
   }
 
   return (
@@ -129,7 +139,7 @@ export function Strategy() {
               {Object.values(SKILL_LEVELS).map((l) => (
                 <button
                   key={l.id} type="button" role="radio" aria-checked={skill.source === l.id} className={skill.source === l.id ? 'on' : ''}
-                  onClick={() => change(() => setSkill({ source: l.id, sigma: l.sigma }))}
+                  onClick={() => pickSkill({ source: l.id, sigma: l.sigma })}
                 >
                   <strong>{l.name}</strong>
                   <span className="muted small">{rates(l.sigma)}</span>
@@ -138,7 +148,7 @@ export function Strategy() {
               <button
                 type="button" role="radio" aria-checked={skill.source === 'calibrated'} className={skill.source === 'calibrated' ? 'on' : ''}
                 disabled={!fit || fit.darts < MIN_CALIBRATION_DARTS}
-                onClick={() => fit && change(() => setSkill({ source: 'calibrated', sigma: fit.sigma }))}
+                onClick={() => fit && pickSkill({ source: 'calibrated', sigma: fit.sigma })}
               >
                 <strong>From my darts</strong>
                 <span className="muted small">
@@ -241,7 +251,7 @@ function YourDoublesInRoutes() {
         doubles you hit well and away from the ones you miss. Needs {MIN_DOUBLE_DARTS} darts at a double; few darts count only a little.
       </p>
       <label className="check">
-        <input type="checkbox" checked={on} onChange={(e) => void save({ ...settings, useMyDoubles: e.target.checked })} /> Use my measured doubles
+        <input type="checkbox" checked={on} onChange={(e) => void save({ useMyDoubles: e.target.checked })} /> Use my measured doubles
       </label>
       {entries.length ? (
         <ul className="ratio-list">

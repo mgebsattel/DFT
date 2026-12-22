@@ -88,7 +88,24 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 
 export interface SettingsRepository {
   load(): Promise<Settings>;
+  /** Replaces all settings (imports). To change some of them use `update`, which can't undo another change. */
   save(settings: Settings): Promise<void>;
+  /** Changes only the given fields, on top of what is stored at that moment (phase 31). */
+  update(patch: Partial<Settings>): Promise<Settings>;
+  /** Calls `listener` with the new settings after every save or update; returns the unsubscribe. */
+  subscribe(listener: (settings: Settings) => void): () => void;
+}
+
+/** The listeners of one settings store (shared by the implementations). */
+export class SettingsListeners {
+  private readonly listeners = new Set<(s: Settings) => void>();
+  readonly subscribe = (l: (s: Settings) => void): (() => void) => {
+    this.listeners.add(l);
+    return () => { this.listeners.delete(l); };
+  };
+  notify(s: Settings): void {
+    for (const l of [...this.listeners]) l(s);
+  }
 }
 
 /** A player on this device with their own sessions, settings and stats (phase 7). */

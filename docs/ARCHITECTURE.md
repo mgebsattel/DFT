@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–30 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§45).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–31 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§46).
 
 ## 1. Goals
 
@@ -300,6 +300,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **28 – Your legs** ✅ | `#/legs` from X01: first 9 against your later scoring darts leg by leg (strong start / need time to settle), darts at the double per leg won with its spread, week by week and earlier against recent legs |
 | **29 – Camera input** ✅ | Camera as a third dart input next to Pad and Board: an automatic scorer sends dart positions (board mm) over a WebSocket, the app records them like board taps; `#/camera` to connect; a simulated scorer from your scatter (in the app, and `npm run scorer-sim` as a network stand-in); correct the last dart, add darts the cameras never saw |
 | **30 – Leg timeline** ✅ | X01 end of game (also opened from History): each player's score left against darts thrown, leg by leg, with who threw first, how the leg was won, rounds ahead and lead changes, and a visit-by-visit table |
+| **31 – Safe saving & faster leg engine** ✅ | Settings change field by field, so two changes can't undo each other; a note with "Try again" when darts can't be saved; a broken page keeps the menu; damaged sessions are left out of imports and can be deleted in History; leg engine about 4× faster, and right for a score of 1 in straight out |
 
 ## 13. Key design decisions (summary)
 
@@ -1065,3 +1066,23 @@ questions: `docs/PHASE-8-PLAN.md`.
   - "You" is the session's seat, as elsewhere. Games reopened from History show the same screen.
 - **Checked in the browser** (mobile size): a 301 match against the Beginner computer over two legs. The picker switched legs, busts showed as red rings on a flat line and in red in the table, the checkout in green, and there were no console errors. The check found the last dart tick running into the "darts" label; the right margin is wider now. Not seen: a game between two profiles, three or four players, a leg with visits entered as totals, a long match with many legs in the picker.
 - **Specs.** `tests/roadmap/phase-30-timeline.test.ts` (9): visit by visit with darts and score left; a bust stays flat; a visit total moves by its darts; legs kept apart with the starter switching; an unfinished leg; double in; rounds ahead and lead changes; the checkout round; one player. `apps/web/test/phase-30-ui.test.tsx` (2).
+
+## 46. Phase 31 status (2026-12-22)
+
+**Safe saving and a faster leg engine.** It came out of a project review.
+
+- **Settings change field by field.**
+  - Before, every `useSettings()` kept its own copy and saved the whole object, so an old copy undid newer changes. In X01, choosing Board and then "Visit total" put the input back on Pad. A stale save could also drop the measured doubles.
+  - `SettingsRepository.update(patch)` merges into what is stored at that moment (one transaction in Dexie). `save` replaces everything and is only for imports.
+  - `subscribe(listener)` reports every save and update. `useSettings()` listens, so all screens show the same settings, and its second value takes a patch and resolves to false when saving failed. The Dexie store hands out one settings object per profile, so listeners are shared.
+  - Strategy page: unsaved edits survive settings that change meanwhile (`dirty`), and the scatter is only saved when you picked a level there.
+  - The refit fingerprint now includes `doubleRatios`, so lost ratios are measured again.
+- **Failed saves** (`apps/web/src/app/saveStatus.tsx`). `ProfilesProvider` wraps the active profile's repositories with `tracker.guard`. A failed write still rejects, and `SaveNotice` shows it on every page. The newest unsaved version of each session is kept in memory: "Try again" or the next dart stores it. An older save that fails late is ignored.
+- **Broken pages.** `ErrorBoundary` around the page (one per route) keeps the menu usable and links to History.
+- **Damaged sessions.**
+  - `importBundle` checks the shape of each session (config, events, times) and leaves damaged ones out (`skipped`). The app also passes `accepts: isReadableSession` (`packages/modes/src/readable.ts`), which starts the mode with the config and checks the events without replaying them. Sessions of a mode this version doesn't know are kept.
+  - History marks a damaged session that is already stored, so it can be deleted. Until then, pages that go through all sessions may show the error, and your scatter isn't refitted.
+- **Leg engine.** A state that can't bust with the darts left never returns to the visit's start, so its value is the same for every higher start. It is now worked out once (`sharedV`) instead of once per start and Newton step. Solving to 501 on a Mac: pro 438 → 109 ms, club 828 → 203 ms, beginner 1971 → 512 ms, with identical values.
+- **Straight out fixed.** The engine never solved a score of 1, so in straight out every aim that could leave 1 was ignored. It showed up when the specs compared the engine with a plain calculation.
+- **Checked in the browser** (mobile size, IndexedDB): the X01 input choice, a simulated full disk with "Try again", a damaged session marked and deleted in History.
+- **Specs.** `tests/roadmap/phase-31-safety.test.ts` and `apps/web/test/phase-31-ui.test.tsx`.

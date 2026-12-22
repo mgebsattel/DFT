@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-22)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§45.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§46.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 355 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–30 done, phase 5 is
+- **Checks:** 375 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–31 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -98,8 +98,11 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 28 | Your legs (`#/legs`, X01): first 9 against later scoring darts, darts at the double per leg won and over time (§43) |
 | 29 | Camera input: Camera next to Pad/Board, `#/camera`, scorer protocol (`docs/SCORER-PROTOCOL.md`), simulated scorer, `npm run scorer-sim` (§44) |
 | 30 | Leg timeline (X01 end of game): score left per visit against darts, leg by leg, who led, visit-by-visit table (§45) |
+| 31 | Safe saving (settings patches, failed-save note, error boundary, damaged sessions) and a 4× faster leg engine (§46) |
 
 ### Notes on recent work
+
+- **Settings (phase 31):** change them with `settings.update({ field })` or the patch function from `useSettings()`, never `save({ ...settings, … })`. `save` is for imports. A new mode must be added to `MODES` in `packages/modes/src/readable.ts`.
 
 - **Camera scorer (phase 29, 2026-12-22):** the user plans to build their own scorer (option B: 2–3 USB cameras plus a Raspberry Pi or mini PC with Python/OpenCV) and has no cameras yet. The app side is done and tested against simulators: the scorer sends dart positions in board mm, and the app turns them into ordinary `dart` events with `at`. Still open: the scorer program itself (calibration, dart detection, takeout), and reaching it over `wss://` from the https site, which needs a certificate on the Pi. Advice given: buy one camera with lockable focus and exposure first, an LED ring for light, then two more of the same model.
 
@@ -142,7 +145,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
   - Features only see `useRepos()`, which is already scoped to the active profile.
   - Sessions without `profileId` belong to the first profile (`'default'`).
   - `seat` on a listed session is view-only (which player is "you").
-- **Heavy engine work:** keep it off the main thread or warm it in slices. The leg engine takes 0.4 s (pro) to 1.5 s (beginner) cold; X01 warms it in slices (`useWarmLegEngine`), and insights use a Worker.
+- **Heavy engine work:** keep it off the main thread or warm it in slices. The leg engine takes about 0.1 s (pro) to 0.5 s (beginner) cold on a Mac; X01 warms it in slices (`useWarmLegEngine`), and insights use a Worker.
 - **Git** (since 2026-12-17): branch `main`, commits as `mgebsattel` with GitHub's noreply address (set in this repo's git config). Commit or push only when the user asks. Every push to `main` runs typecheck, tests and build in GitHub Actions and publishes `apps/web/dist` to GitHub Pages.
 
 ## Open items and ideas
@@ -167,6 +170,7 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 
 ### Other ideas (not agreed yet)
 
+- **From the review (2026-12-22):** the Strategy preview uses round scatter although advice uses the fitted ellipse; the finish map (about 0.5 s cold) and the Strategy preview (about 1 s with the skill engine) run on the main thread; Home loads all sessions five times; the backup file is built on every Home and Play visit; `react` isn't declared in `apps/web`; adding a mode touches about 10 files; no screen wake lock; the camera doesn't reconnect by itself.
 - Default X01 player names from the active profile (shared games read "You v Sam" in the other profile's History).
 - Each player's own strategy in shared games (hints follow the profile that started the game).
 - Elliptical scatter for the computer opponent (it uses round scatter only).

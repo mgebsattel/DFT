@@ -24,6 +24,8 @@ export interface ImportResult {
   readonly added: number;
   readonly updated: number;
   readonly kept: number;
+  /** Entries left out because they are damaged (phase 31); absent when there are none. */
+  readonly skipped?: number;
   /** True if settings were imported (only on request). */
   readonly settings?: boolean;
   /** Profiles added. */
@@ -46,14 +48,21 @@ export async function exportBundle(repos: Repositories, opts: { settings?: boole
 
 function isSession(x: unknown): x is SessionRecord {
   const s = x as SessionRecord;
-  return !!s && typeof s.id === 'string' && typeof s.modeId === 'string' && Array.isArray(s.events) && typeof s.updatedAt === 'number';
+  const object = (v: unknown) => !!v && typeof v === 'object';
+  return object(s) && typeof s.id === 'string' && s.id !== '' && typeof s.modeId === 'string' && object(s.config)
+    && Array.isArray(s.events) && s.events.every((e) => object(e) && typeof (e as { type?: unknown }).type === 'string')
+    && Number.isFinite(s.createdAt) && Number.isFinite(s.updatedAt) // sessions without a creation time would never be listed
+    && (s.summary === null || s.summary === undefined || object(s.summary));
 }
 
-/** Import sessions (merged), and the bundle's settings too when `settings` is set and the bundle has them. */
-export async function importBundle(repos: Repositories, bundle: ExportBundle, opts: { settings?: boolean } = {}): Promise<ImportResult> {
+/**
+ * Import sessions (merged), and the bundle's settings too when `settings` is set and the bundle has them. Damaged
+ * sessions are left out: the shape is checked here, and `accepts` lets the app ask the session's mode.
+ */
+export async function importBundle(repos: Repositories, bundle: ExportBundle, opts: { settings?: boolean; accepts?: (s: SessionRecord) => boolean } = {}): Promise<ImportResult> {
   if (!bundle || bundle.format !== BUNDLE_FORMAT || !Array.isArray(bundle.sessions)) throw new Error('This file is not a DFT export.');
   if (bundle.version !== 1) throw new Error(`Unsupported export version ${String(bundle.version)}.`);
-  let added = 0, updated = 0, kept = 0, newProfiles = 0;
+  let added = 0, updated = 0, kept = 0, skipped = 0, newProfiles = 0;
   const created = new Set<string>();
   if (Array.isArray(bundle.profiles)) {
     const known = new Set((await repos.profiles.list()).map((p) => p.id));
@@ -77,18 +86,19 @@ export async function importBundle(repos: Repositories, bundle: ExportBundle, op
     }
   }
   for (const s of bundle.sessions) {
-    if (!isSession(s)) continue;
+    if (!isSession(s) || (opts.accepts && !opts.accepts(s))) { skipped++; continue; }
     const mine = await repos.sessions.get(s.id);
     if (!mine) { await repos.sessions.save(s); added++; }
     else if (s.updatedAt > mine.updatedAt) { await repos.sessions.save(s); updated++; }
     else kept++;
   }
+  const counts = { added, updated, kept, ...(skipped ? { skipped } : {}) };
   if (perProfile) {
-    return { added, updated, kept, ...(settingsRestored ? { settings: true } : {}), ...(newProfiles ? { profiles: newProfiles } : {}) };
+    return { ...counts, ...(settingsRestored ? { settings: true } : {}), ...(newProfiles ? { profiles: newProfiles } : {}) };
   }
   if (opts.settings && bundle.settings && typeof bundle.settings === 'object') {
     await repos.settings.save({ ...DEFAULT_SETTINGS, ...bundle.settings });
-    return { added, updated, kept, settings: true, ...(newProfiles ? { profiles: newProfiles } : {}) };
+    return { ...counts, settings: true, ...(newProfiles ? { profiles: newProfiles } : {}) };
   }
-  return { added, updated, kept, ...(newProfiles ? { profiles: newProfiles } : {}) };
+  return { ...counts, ...(newProfiles ? { profiles: newProfiles } : {}) };
 }

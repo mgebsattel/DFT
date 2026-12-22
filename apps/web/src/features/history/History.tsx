@@ -1,5 +1,5 @@
 import { BackupSection } from '../../components/Backup';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CheckoutDrillConfig, CheckoutDrillSummary } from '@dft/modes';
 import type { SessionRecord } from '@dft/storage';
 import { useRepos } from '../../app/repos';
@@ -7,7 +7,7 @@ import { useProfiles } from '../../app/profiles';
 import { navigate } from '../../app/router';
 import { describeConfig } from '../checkout-trainer/describe';
 import { describeSetupConfig } from '../setup-trainer/SetupTrainer';
-import { MODE_REGISTRY, dartsCsv, sessionsCsv, type DatedSession, type SetupDrillConfig, type X01Config } from '@dft/modes';
+import { MODE_REGISTRY, dartsCsv, isReadableSession, sessionsCsv, type DatedSession, type SetupDrillConfig, type X01Config } from '@dft/modes';
 import { useSettings } from '../../app/profile';
 import { modelOf } from '../../app/plan';
 import { dayOf } from '../../app/progress';
@@ -54,6 +54,9 @@ export function History() {
   const load = () => void sessions.list().then((r) => setRows(r as Row[]));
   useEffect(load, [sessions]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // One session that can't be read must not take the list with it: it is marked, so it can be deleted (phase 31).
+  const damaged = useMemo(() => new Set((rows ?? []).filter((r) => !isReadableSession(r)).map((r) => r.id)), [rows]);
+
   if (!rows) return <div className="page"><p className="muted">Loading…</p></div>;
   const totals = rows.filter((r) => (r.modeId === 'checkout-drill' && (r.config as { style?: string }).style !== 'sim') || r.modeId === 'setup-drill').reduce((t, r) => ({ rounds: t.rounds + (r.summary?.rounds ?? 0), ok: t.ok + (r.summary?.successes ?? 0) }), { rounds: 0, ok: 0 });
 
@@ -73,11 +76,11 @@ export function History() {
           <ul className="sessions">
             {rows.map((r) => (
               <li key={r.id}>
-                <button className="session-main" onClick={() => navigate(`${r.modeId === 'setup-drill' ? 'setup' : r.modeId === 'checkout-drill' ? 'session' : 'game'}/${r.id}`)}>
-                  <span className="session-title">{describeSession(r)}</span>
+                <button className="session-main" disabled={damaged.has(r.id)} onClick={() => navigate(`${r.modeId === 'setup-drill' ? 'setup' : r.modeId === 'checkout-drill' ? 'session' : 'game'}/${r.id}`)}>
+                  <span className="session-title">{damaged.has(r.id) ? 'Damaged session' : describeSession(r)}</span>
                   <span className="muted small">{new Date(r.createdAt).toLocaleString()} {r.finished ? '' : '· in progress'}</span>
                 </button>
-                <span className="session-score">{scoreText(r)}</span>
+                <span className="session-score">{damaged.has(r.id) ? '–' : scoreText(r)}</span>
                 <button className="ghost small" aria-label="Delete session" onClick={() => void sessions.remove(r.id).then(load)}>✕</button>
               </li>
             ))}
@@ -138,8 +141,8 @@ function Transfer({ onImported }: { onImported(): void }) {
       // session's owner (no owner = the first profile, as for data from before profiles); settings go to this profile.
       const bundle = JSON.parse(await file.text());
       // A full backup names every profile's settings itself; older exports' settings go to this profile.
-      const r = await importBundle(bundle?.profileSettings ? all : { ...all, settings: repos.settings }, bundle, { settings: replaceSettings });
-      setMsg(`Imported: ${r.added} added, ${r.updated} updated, ${r.kept} already up to date${r.profiles ? `; ${r.profiles} new profile${r.profiles === 1 ? '' : 's'}` : ''}${r.settings ? '; settings replaced' : ''}.`);
+      const r = await importBundle(bundle?.profileSettings ? all : { ...all, settings: repos.settings }, bundle, { settings: replaceSettings, accepts: isReadableSession });
+      setMsg(`Imported: ${r.added} added, ${r.updated} updated, ${r.kept} already up to date${r.skipped ? `; ${r.skipped} damaged session${r.skipped === 1 ? '' : 's'} left out` : ''}${r.profiles ? `; ${r.profiles} new profile${r.profiles === 1 ? '' : 's'}` : ''}${r.settings ? '; settings replaced' : ''}.`);
       onImported();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'Import failed.');

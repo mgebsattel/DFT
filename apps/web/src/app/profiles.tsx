@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_PROFILE_ID, scopeToProfile, type Profile, type Repositories } from '@dft/storage';
 import { ReposProvider } from './repos';
+import { useSaveTracker } from './saveStatus';
 
 export interface ProfilesApi {
   readonly profiles: readonly Profile[];
@@ -26,6 +27,7 @@ export function useProfiles(): ProfilesApi {
  * profile remounts the pages, so nothing from the previous profile lingers.
  */
 export function ProfilesProvider({ repos, children }: { repos: Repositories; children: (activeId: string) => ReactNode }) {
+  const tracker = useSaveTracker();
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [activeId, setActiveId] = useState<string>(DEFAULT_PROFILE_ID);
 
@@ -38,7 +40,7 @@ export function ProfilesProvider({ repos, children }: { repos: Repositories; chi
 
   const active = profiles?.find((p) => p.id === activeId) ?? profiles?.[0] ?? null;
   // One scoped view per profile, kept across renders (the refit check remembers it, phase 18).
-  const scoped = useMemo(() => (active ? scopeToProfile(repos, active.id) : null), [repos, active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scoped = useMemo(() => (active ? tracker.guard(scopeToProfile(repos, active.id)) : null), [repos, active?.id, tracker]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!profiles || !active || !scoped) return null;
   const api: ProfilesApi = {
     profiles,

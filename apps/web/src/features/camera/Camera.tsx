@@ -42,7 +42,7 @@ export function Camera() {
   function connect() {
     const chosen = source === 'simulated' ? { source } : { source, url: url.trim() };
     scorer.connect(chosen, specOf(settings));
-    if (settings) void save({ ...settings, scorer: chosen, dartInput: 'camera' });
+    void save({ scorer: chosen, dartInput: 'camera' });
   }
 
   return (

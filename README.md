@@ -128,7 +128,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–30) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–31) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

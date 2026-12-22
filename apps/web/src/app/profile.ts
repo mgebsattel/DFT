@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { STANDARD_PROFILE, customProfile, gaussianModel, throwModelFor, type EvaluatorId, type StrategyOptions } from '@dft/core';
 import { DEFAULT_SETTINGS, type Settings } from '@dft/storage';
 import { useRepos } from './repos';
@@ -22,17 +22,21 @@ export function adviceModelOf(s: Settings) {
   return throwModelFor({ throwSigma: s.throwSigma, ...(s.throwSpec ? { throwSpec: s.throwSpec } : {}), doubleRatios: ratiosFromSettings(s) }) ?? gaussianModel(s.throwSigma);
 }
 
-/** Saved settings, loaded once; null while loading. */
-export function useSettings(): [Settings | null, (s: Settings) => Promise<void>] {
+/**
+ * Saved settings (null while loading), up to date with every change made anywhere in the app, and a function that
+ * changes some of them (phase 31). It resolves to false when they couldn't be saved; `SaveNotice` then says so.
+ */
+export function useSettings(): [Settings | null, (patch: Partial<Settings>) => Promise<boolean>] {
   const { settings } = useRepos();
   const [value, setValue] = useState<Settings | null>(null);
   useEffect(() => {
-    void settings.load().then(setValue);
+    let live = true, changed = false;
+    const stop = settings.subscribe((s) => { changed = true; setValue(s); });
+    // A change that arrives while loading is newer than what was loaded.
+    void settings.load().then((s) => { if (live && !changed) setValue(s); });
+    return () => { live = false; stop(); };
   }, [settings]);
-  const save = async (s: Settings) => {
-    await settings.save(s);
-    setValue(s);
-  };
+  const save = useCallback((patch: Partial<Settings>) => settings.update(patch).then(() => true, () => false), [settings]);
   return [value, save];
 }
 

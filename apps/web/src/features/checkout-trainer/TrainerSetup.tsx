@@ -81,8 +81,7 @@ export function TrainerSetup() {
       const stats = finishStats(rows.map((r) => ({ config: r.config as CheckoutDrillConfig, events: r.events as DrillEvent[] })), { style: final.style === 'quiz' ? 'quiz' : 'board' });
       source = { ...source, weights: weaknessWeights(stats, finishPool({ ...source, dartsLeft: final.dartsPerVisit, outRule: final.outRule })) };
     }
-    const s = await settings.load();
-    await settings.save({ ...s, showPlan });
+    await settings.update({ showPlan });
     await startDrill(repos, { ...final, source });
   }
 

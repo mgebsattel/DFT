@@ -20,13 +20,13 @@ export function useSessions(): SessionRecord[] | null {
 const KINDS = new Set(['days', 'scoring', 'doubles']);
 
 /** Your goals: from settings, the default ones until you change them. */
-export function useGoals(): [readonly Goal[] | null, (g: readonly Goal[]) => Promise<void>] {
+export function useGoals(): [readonly Goal[] | null, (g: readonly Goal[]) => Promise<boolean>] {
   const [settings, save] = useSettings();
   const goals = settings ? ((settings.goals?.filter((g) => KINDS.has(g.kind)) as Goal[] | undefined) ?? DEFAULT_GOALS) : null;
-  return [goals, async (g) => { if (settings) await save({ ...settings, goals: g }); }];
+  return [goals, (g) => save({ goals: g })];
 }
 
-/** `edited`: goals being edited on this screen (the settings hook keeps its own copy). */
+/** `edited`: goals being edited on this screen. */
 export function useWeek(edited?: readonly Goal[]): { streak: Streak; goals: GoalProgress[] } | null {
   const rows = useSessions();
   const [stored] = useGoals();

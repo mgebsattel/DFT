@@ -49,7 +49,7 @@ export function DrillScreen({ id }: { id: string }) {
     const next = replay(checkoutDrill, s.config, events);
     const updated: DrillSession = { ...s, events, updatedAt: Date.now(), finished: checkoutDrill.isFinished(next), summary: checkoutDrill.summary(next) };
     setSession(updated);
-    void sessions.save(updated);
+    sessions.save(updated).catch(() => {}); // SaveNotice says so and can try again
     setWhy(false);
     if (next.history.length > state!.history.length) setFeedbackFor(next.history.length - 1);
     else setFeedbackFor(null);

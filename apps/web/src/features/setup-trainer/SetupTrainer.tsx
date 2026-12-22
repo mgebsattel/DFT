@@ -106,7 +106,7 @@ export function SetupScreen({ id }: { id: string }) {
     const next = replay(setupDrill, s.config, events);
     const updated: SetupSession = { ...s, events, updatedAt: Date.now(), finished: setupDrill.isFinished(next), summary: setupDrill.summary(next) };
     setSession(updated);
-    void sessions.save(updated);
+    sessions.save(updated).catch(() => {}); // SaveNotice says so and can try again
     setWhy(false);
     setFeedbackFor(next.history.length > state!.history.length ? next.history.length - 1 : null);
   }

@@ -479,7 +479,7 @@ function X01Screen({ id }: { id: string }) {
           )}
           <div className="segmented small entry-toggle" role="radiogroup" aria-label="Enter">
             {(['darts', 'total'] as const).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={entry === m} className={entry === m ? 'on' : ''} onClick={() => settings && void saveSettings({ ...settings, x01Entry: m })}>
+              <button key={m} type="button" role="radio" aria-checked={entry === m} className={entry === m ? 'on' : ''} onClick={() => void saveSettings({ x01Entry: m })}>
                 {m === 'darts' ? 'Single darts' : 'Visit total'}
               </button>
             ))}

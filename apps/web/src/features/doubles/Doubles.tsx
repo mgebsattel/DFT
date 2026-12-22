@@ -35,7 +35,7 @@ export function Doubles() {
             </p>
             {best.length > 0 && (
               <div className="row doubles-fav">
-                <button disabled={already} onClick={() => void save({ ...settings, favouriteDoubles: fav }).then(() => setSaved(true))}>
+                <button disabled={already} onClick={() => void save({ favouriteDoubles: fav }).then(setSaved)}>
                   {already ? `${best.join(' and ')}: your favourite double${plural}` : `Make ${best.join(' and ')} my favourite double${plural}`}
                 </button>
                 {saved && <span className="muted small" role="status">Saved: routes now prefer {best.length > 1 ? 'them' : 'it'}.</span>}

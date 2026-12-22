@@ -19,7 +19,7 @@ export async function startDrill(repos: Repositories, config: Omit<CheckoutDrill
   const now = Date.now();
   const id = newSessionId();
   await repos.sessions.save({ id, modeId: checkoutDrill.id, config: full, events: [], createdAt: now, updatedAt: now, finished: false, summary: checkoutDrill.summary(state) });
-  if (rememberSetup) await repos.settings.save({ ...s, outRule: full.outRule, lastDrillConfig: full });
+  if (rememberSetup) await repos.settings.update({ outRule: full.outRule, lastDrillConfig: full });
   navigate(`session/${id}`);
   return id;
 }

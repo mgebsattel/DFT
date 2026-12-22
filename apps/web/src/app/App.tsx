@@ -25,6 +25,8 @@ import { Curve } from '../features/curve/Curve';
 import { Legs } from '../features/legs/Legs';
 import { Camera } from '../features/camera/Camera';
 import { ScorerProvider } from './scorer';
+import { ErrorBoundary } from './ErrorBoundary';
+import { SaveNotice, SaveStatusProvider } from './saveStatus';
 import { AimMap } from '../features/aim/AimMap';
 import { navigate, useRoute } from './router';
 import { useAutoCalibration } from './autoCalibrate';
@@ -73,6 +75,7 @@ export function App({ repos }: { repos: Repositories }) {
   }
   return (
     <ScorerProvider>
+    <SaveStatusProvider>
     <ProfilesProvider repos={repos}>
       {() => (
       <div className="app">
@@ -90,10 +93,14 @@ export function App({ repos }: { repos: Repositories }) {
           </nav>
           <ProfileSwitcher />
         </header>
-        <main>{content}</main>
+        <main>
+          <SaveNotice />
+          <ErrorBoundary key={`${page ?? ''}/${arg ?? ''}`}>{content}</ErrorBoundary>
+        </main>
       </div>
       )}
     </ProfilesProvider>
+    </SaveStatusProvider>
     </ScorerProvider>
   );
 }
