@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–28 are built; what each one delivered is in its status section (§14, §16–§43).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–30 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§45).
 
 ## 1. Goals
 
@@ -360,6 +360,14 @@ P(checkout this visit) with re-planning after each dart. It can be brought forwa
   routes switch to D20. The strategy screen shows this before you save.
 - Personal strategy: `Settings.strategyWeights` + `favouriteDoubles`, copied into each drill config (`weights`) at start,
   so old sessions keep the strategy they were played with. Explore uses the saved profile.
+- **Board and quiz kept apart (2026-12-22):** knowing a route isn't checking it out, so `finishStats(sessions, { style })`
+  takes `'board'` or `'quiz'` (simulated rounds were never counted).
+  - Stats → Your finishes has an "At the board / Quiz" toggle, board by default, with the number of finishes in each.
+    Weakest finishes, the totals and the "All finishes" grid follow it; quiz answers never colour a finish you never threw.
+  - "Train weakest finishes" starts the drill in the style being viewed.
+  - Weakest-first drills are weighted by quiz answers for a quiz and by board rounds otherwise. The training plan's
+    "your weakest finishes" item (a drill at the board) uses board rounds only; `PLAN_VERSION` went to 3.
+  - Habits come from quiz answers and sit below the grid.
 - App: `#/stats` (weakest finishes, habits, heat map 2–170, "Train weakest finishes"), `#/strategy` (favourite
   doubles, weight sliders, live preview: chart agreement and routes that change), "Weakest first" in the setup.
 - Board rounds record where darts landed, not where they were aimed, so habits come from quiz answers only.
@@ -626,7 +634,7 @@ questions: `docs/PHASE-8-PLAN.md`.
 - Wiring: registry (phase 12, in Games and practice); `thrownDarts` branch (dart in visit = position in the visit), so these darts feed your scatter, Insights and landings; Insights' "Work on scoring" and weak-treble suggestions now open the scoring trainer.
 - Web: `features/games/Scoring.tsx`. Setup: "Where to aim" (top four aims plus T20, bars per visit), start aim defaults to your best, Visits field. Play: average, this visit, last visit, 100+/180 counts, aim buttons ("Aim T20" …, aria-pressed), pad/board, End. Summary: average, best visit, 100+/140+/180s, treble %, number %, what a player with your scatter averages, table per aim, landings. History shows "Ø avg"; the Games dashboard shows the overall average and the best of sessions with 10+ visits.
 - Specs: `tests/roadmap/phase-12-scoring.test.ts` (6), `apps/web/test/phase-12-ui.test.tsx` (1).
-- Training plan: a scoring item after the warm-up (`PlanInput.scoring = {aims, averages}`): 10 visits at your best aim from `bestScoringAims`, "beat your best recent average" (sessions with 3+ full visits, last three). `app/plan.ts` has `PLAN_VERSION` (2): a plan stored today with an older version is made again, keeping the items already started.
+- Training plan: a scoring item after the warm-up (`PlanInput.scoring = {aims, averages}`): 10 visits at your best aim from `bestScoringAims`, "beat your best recent average" (sessions with 3+ full visits, last three). `app/plan.ts` has `PLAN_VERSION` (2 then; 3 since the board/quiz split, §17): a plan stored today with an older version is made again, keeping the items already started.
 
 ## 28. Phase 13 status (2026-12-17)
 

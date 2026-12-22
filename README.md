@@ -52,7 +52,8 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Leg timeline (X01):** after a game, each player's score left visit by visit, leg by leg: who threw first, who led and for how many rounds, and how the leg was won.
 - **Visits and darts:** how your scoring visits spread (under 26 to 180), points per dart, and whether your third dart fades, measured against what your scatter predicts for the targets.
 - **Compare two periods:** last 30 days against the 30 before (or any dates) for scoring, doubles, checkouts and scatter, with whether each change is more than chance. Doubles and checkouts are judged against what your scatter predicts for what you played, so an easier mix doesn't count as progress.
-- **Stats and Insights:** weakest finishes, hit rates against your scatter, what your choices cost, scoring vs finishing, pressure, weekly trend.
+- **Your finishes:** success per finish and your weakest finishes, with darts thrown at the board and quiz answers kept apart (a toggle on Stats), so knowing a route never counts as checking it out.
+- **Stats and Insights:** hit rates against your scatter, what your choices cost, scoring vs finishing, pressure, weekly trend.
 - **Where your darts land:** heat map, distance to the aim, drift and grouping.
 - **Profiles:** several players on one device, each with their own sessions and settings.
 
@@ -127,7 +128,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–27) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–30) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

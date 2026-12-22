@@ -54,7 +54,7 @@ npm run dev
 
 The dev server runs at http://localhost:5173 (`.claude/launch.json` entry for the browser pane).
 `web-build` in `.claude/launch.json` serves the production build at http://localhost:4173/dft/ (a subfolder, like
-GitHub Pages). Publishing on HTTPS and installing on a phone are described in the README ("On your phone").
+GitHub Pages). Publishing on HTTPS and installing on a phone are described in the README ("Install on your phone").
 The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-icons.ts`.
 
 ## State at the end of this session
@@ -69,7 +69,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 |---|---|
 | 0 | Core engine: segments, route enumeration, rules |
 | 1 | Checkout trainer: random or fixed finishes, ranges, quiz and board modes, "why" explanations |
-| 2 | Personalisation: favourite doubles, strategy weights, stats, weakest finishes |
+| 2 | Personalisation: favourite doubles, strategy weights, stats, weakest finishes; board and quiz results kept apart (§17) |
 | 3 | Transitions: set-up advice and set-up drill |
 | 4 | Probabilistic engine: skill levels (σ), P(checkout) ranking, calibration from your darts |
 | 5 | X01 (legs/sets, in/out rules, hints), training games, games dashboard, export/import, Play page |
