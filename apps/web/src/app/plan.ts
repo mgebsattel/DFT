@@ -21,7 +21,7 @@ const replayScoring = (config: ScoringConfig, events: readonly ScoringEvent[]) =
 export const planKey = (profileId: string) => `dft.plan.${profileId}`;
 
 /** Bump when the plan gains or loses items: a plan stored today with an older version is made again. */
-const PLAN_VERSION = 2;
+const PLAN_VERSION = 3;
 
 interface StoredPlan extends TrainingPlan {
   readonly version?: number;
@@ -76,7 +76,7 @@ export function usePlan() {
       .filter((x) => x.rounds >= MIN_SCORING_VISITS && x.average !== null)
       .map((x) => x.average!);
     const p = trainingPlan({
-      doubles: doublesReport(list, model), finishes: finishStats(drills), ladderHighs, date: today(), outRule: s.outRule ?? 'double',
+      doubles: doublesReport(list, model), finishes: finishStats(drills, { style: 'board' }), ladderHighs, date: today(), outRule: s.outRule ?? 'double',
       scoring: { aims: bestScoringAims(model), averages },
     });
     return { ...p, version: PLAN_VERSION, started: {} };

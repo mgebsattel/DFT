@@ -48,6 +48,7 @@ const PHASES: Record<number, string> = {
   25: 'CSV export',
   26: 'Where to aim map',
   27: 'Heatmap of your darts',
+  28: 'Your legs',
 };
 
 const root = join(import.meta.dirname, '..');

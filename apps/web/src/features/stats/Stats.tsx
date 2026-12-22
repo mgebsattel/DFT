@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { bestRoute, canFinish, finishPool, label } from '@dft/core';
 import { deviations, finishStats, smoothedRate, weakestFinishes, weakestOnlyWeights, type CheckoutDrillConfig } from '@dft/modes';
 import { DEFAULT_SETTINGS } from '@dft/storage';
@@ -7,6 +7,7 @@ import { profileFromSettings, useSettings } from '../../app/profile';
 import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 import { startDrill } from '../checkout-trainer/start';
+import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { useDrillSessions } from './load';
 import { GamesDashboard } from './GamesDashboard';
 
@@ -19,13 +20,16 @@ export function Stats() {
   const repos = useRepos();
   const sessions = useDrillSessions();
   const [settings] = useSettings();
-  const stats = useMemo(() => (sessions ? finishStats(sessions) : null), [sessions]);
+  // Thrown at the board and quiz answers are kept apart: knowing a route isn't checking it out.
+  const [view, setView] = useState<'board' | 'quiz'>('board');
+  const both = useMemo(() => (sessions ? { board: finishStats(sessions, { style: 'board' }), quiz: finishStats(sessions, { style: 'quiz' }) } : null), [sessions]);
+  const stats = both?.[view] ?? null;
   const habits = useMemo(() => (sessions ? deviations(sessions) : []), [sessions]);
   const opts = { outRule: 'double' as const, profile: profileFromSettings(settings ?? DEFAULT_SETTINGS) };
 
-  if (!stats) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!stats || !both) return <div className="page"><p className="muted">Loading…</p></div>;
   const played = Object.values(stats);
-  if (played.length === 0) {
+  if (Object.keys(both.board).length + Object.keys(both.quiz).length === 0) {
     return (
       <div className="page stats-page">
         <InsightsLink />
@@ -43,11 +47,10 @@ export function Stats() {
   const total = played.reduce((t, s) => ({ a: t.a + s.attempts, ok: t.ok + s.successes }), { a: 0, ok: 0 });
 
   async function trainWeakest() {
-    const last = (settings?.lastDrillConfig ?? null) as CheckoutDrillConfig | null;
     const pool = finishPool({ min: 2, max: 170 });
     await startDrill(repos, {
       source: { kind: 'weighted', min: 2, max: 170, excludeBogeys: true, weights: weakestOnlyWeights(stats!, pool, weakest.length) },
-      style: last?.style ?? 'quiz',
+      style: view,
       dartsPerVisit: 3,
       outRule: 'double',
       rounds: 10,
@@ -59,7 +62,20 @@ export function Stats() {
       <InsightsLink />
       <GamesDashboard />
       <h1>Your finishes</h1>
-      <p className="muted">{played.length} different finishes · {points(total.ok)}/{total.a} right ({pct(total.ok / total.a)})</p>
+      <div className="trend-filters">
+        <Segmented
+          value={view}
+          options={[['board', `At the board (${Object.keys(both.board).length})`], ['quiz', `Quiz (${Object.keys(both.quiz).length})`]]}
+          onChange={(v) => setView(v as 'board' | 'quiz')}
+        />
+      </div>
+      {played.length === 0 ? (
+        <p className="muted">{view === 'board'
+          ? 'No finishes thrown at the board yet: quiz answers and simulated checkouts don\'t count here. Play the checkout trainer at the board (enter your darts) and they show up here.'
+          : 'No quiz answers yet.'}</p>
+      ) : (
+        <>
+      <p className="muted">{played.length} different finishes · {points(total.ok)}/{total.a} {view === 'board' ? 'checked out' : 'right'} ({pct(total.ok / total.a)})</p>
 
       <section aria-label="Weakest finishes">
         <h2>Weakest finishes</h2>
@@ -74,29 +90,11 @@ export function Stats() {
           ))}
         </ul>
         <button className="primary" onClick={() => void trainWeakest()}>Train weakest finishes</button>
-        <p className="muted small">10 rounds from the finishes above; the weakest come up most often.</p>
+        <p className="muted small">10 rounds from the finishes above {view === 'board' ? 'at the board' : 'as a quiz'}; the weakest come up most often.</p>
       </section>
 
-      <section aria-label="Your habits">
-        <h2>Your habits</h2>
-        {habits.length === 0 ? (
-          <p className="muted small">Where your quiz answers differ from the recommendation will show up here.</p>
-        ) : (
-          <ul className="habits">
-            {habits.slice(0, 6).map((h) => (
-              <li key={h.key}>
-                <span className="habit-count">{h.count}×</span>
-                <span>
-                  {h.text}
-                  <span className="muted small"> · {[...new Set(h.scores)].slice(-6).map((n, i) => (
-                    <a key={n} href={`#/explore/${n}`}>{i ? ', ' : ''}{n}</a>
-                  ))}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </>
+      )}
 
       <section aria-label="All finishes">
         <h2>All finishes</h2>
@@ -112,14 +110,38 @@ export function Stats() {
                 href={bogey ? undefined : `#/explore/${n}`}
                 className={`heat-cell ${bogey ? 'bogey' : ''} ${s ? '' : 'unplayed'}`}
                 style={hue !== null ? { background: `hsl(${hue} 45% 32%)` } : undefined}
-                title={s ? `${n}: ${points(s.successes)}/${s.attempts}` : bogey ? `${n}: no checkout` : `${n}: not played`}
+                title={s ? `${n}: ${points(s.successes)}/${s.attempts}` : bogey ? `${n}: no checkout` : `${n}: ${view === 'board' ? 'not thrown yet' : 'not asked yet'}`}
               >
                 {n}
               </a>
             );
           })}
         </div>
-        <p className="muted small">Colour = success rate (red weak, green strong); grey = not played yet; faded = no checkout.</p>
+        <p className="muted small">Colour = {view === 'board' ? 'checkout rate at the board' : 'quiz score'} (red weak, green strong); grey = {view === 'board' ? 'not thrown yet' : 'not asked yet'}; faded = no checkout.</p>
+      </section>
+
+      <section aria-label="Your habits">
+        <h2>Your habits</h2>
+        {habits.length === 0 ? (
+          <p className="muted small">Where your quiz answers differ from the recommendation will show up here.</p>
+        ) : (
+          <>
+          <p className="muted small">From your quiz answers.</p>
+          <ul className="habits">
+            {habits.slice(0, 6).map((h) => (
+              <li key={h.key}>
+                <span className="habit-count">{h.count}×</span>
+                <span>
+                  {h.text}
+                  <span className="muted small"> · {[...new Set(h.scores)].slice(-6).map((n, i) => (
+                    <a key={n} href={`#/explore/${n}`}>{i ? ', ' : ''}{n}</a>
+                  ))}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          </>
+        )}
       </section>
     </div>
   );
@@ -143,6 +165,10 @@ function InsightsLink() {
       <a className="insights-link card" href="#/visits">
         <strong>Visits and darts →</strong>
         <span className="muted small">How your scoring visits spread (26, 41, 60, 100+), and whether your third dart holds up.</span>
+      </a>
+      <a className="insights-link card" href="#/legs">
+        <strong>Your legs →</strong>
+        <span className="muted small">X01: your first 9 against the rest of the leg, and how many darts you need at the double, over time.</span>
       </a>
       <a className="insights-link card" href="#/curve">
         <strong>Session curve →</strong>

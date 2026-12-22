@@ -75,9 +75,10 @@ export function TrainerSetup() {
   async function start() {
     let source = final.source;
     if (source.kind === 'weighted') {
-      // Freeze current weakness weights into the session so replays draw the same finishes.
+      // Freeze current weakness weights into the session so replays draw the same finishes. A quiz is weighted by
+      // your quiz answers, a drill at the board by the finishes you threw.
       const rows = await repos.sessions.list({ modeId: 'checkout-drill' });
-      const stats = finishStats(rows.map((r) => ({ config: r.config as CheckoutDrillConfig, events: r.events as DrillEvent[] })));
+      const stats = finishStats(rows.map((r) => ({ config: r.config as CheckoutDrillConfig, events: r.events as DrillEvent[] })), { style: final.style === 'quiz' ? 'quiz' : 'board' });
       source = { ...source, weights: weaknessWeights(stats, finishPool({ ...source, dartsLeft: final.dartsPerVisit, outRule: final.outRule })) };
     }
     const s = await settings.load();

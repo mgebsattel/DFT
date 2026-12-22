@@ -26,6 +26,20 @@ describe('Phase 2 – personalisation', () => {
     expect(stats[50]).toBeUndefined();
   });
 
+  it('keeps darts thrown at the board apart from quiz answers', () => {
+    const sessions = [
+      session(quiz(81), answers('T19 D12', 'T19 D12')),
+      session({ ...quiz(40), style: 'board' }, [{ type: 'dart', hit: 'S20' }, { type: 'dart', hit: 'MISS' }, { type: 'dart', hit: 'MISS' }]),
+      session({ ...quiz(81), style: 'sim' }, [{ type: 'aim', aim: 'T19' }] as unknown as DrillEvent[]),
+    ];
+    const board = finishStats(sessions, { style: 'board' });
+    expect(Object.keys(board)).toEqual(['40']);
+    expect(board[40]).toMatchObject({ attempts: 1, successes: 0 });
+    const asked = finishStats(sessions, { style: 'quiz' });
+    expect(Object.keys(asked)).toEqual(['81']);
+    expect(asked[81]).toMatchObject({ attempts: 2, successes: 2 });
+  });
+
   it('picks weak finishes more often ("weakest first" selection)', () => {
     const stats = finishStats([
       session(quiz(61), answers('S20 D20', 'S20 D20', 'S20 D20', 'S20 D20')), // never checks out 61 (a working second-best route would earn partial credit)

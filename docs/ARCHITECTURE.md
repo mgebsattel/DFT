@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–27 are built; what each one delivered is in its status section (§14, §16–§42).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–28 are built; what each one delivered is in its status section (§14, §16–§43).
 
 ## 1. Goals
 
@@ -297,6 +297,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **25 – CSV export** ✅ | History: "Darts (CSV)" (one row per thrown dart: aim, hit, on target, points, predicted, landing spot) and "Sessions (CSV)" (one row per session: darts, hit rate against prediction, minutes, result) |
 | **26 – Where to aim map** ✅ | `#/aim`: the board coloured by what a dart aimed at each spot is worth with your scatter (points per dart, or the chance to check out a score with 1–3 darts), the best spot, a tap readout and the best targets |
 | **27 – Heatmap of your darts** ✅ | Your board → Heatmap: a smooth density of every dart entered on the board (filtered by period, mode and target), the hot spot and the beds your darts land in; the Insights "Your throw" heat view uses the same layer |
+| **28 – Your legs** ✅ | `#/legs` from X01: first 9 against your later scoring darts leg by leg (strong start / need time to settle), darts at the double per leg won with its spread, week by week and earlier against recent legs |
 
 ## 13. Key design decisions (summary)
 
@@ -982,3 +983,28 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Insights:** the "Your throw" heat view (also shown after a game) uses `HeatLayer` instead of the old blocky cells.
 - **Specs.** `tests/roadmap/phase-27-heat.test.ts` (3): bandwidth, hot spot, and bed shares. `apps/web/test/phase-27-ui.test.tsx` (1).
 
+## 43. Phase 28 status (2026-12-22)
+
+**Your legs** (`#/legs`, link on Stats; logic in `packages/modes/src/x01/legs.ts`; UI in `apps/web/src/features/legs/Legs.tsx`).
+
+- **Leg records:** `x01Legs(sessions, dayOf)` replays every X01 session and keeps one record per leg you threw in (your seat, else the first player): darts and points, the first 9, later scoring darts, won, double out, and darts at the double. `visitPoints(visit, from, to)` gives the points of part of a visit (a bust scores nothing; a total shares its points over its darts). `visitPoints` lives in `x01.ts`, and `x01Stats` now uses it too, so the dashboard and this page agree on the first-9 average (a spec checks this). One small change on the dashboard: a bust visit that spans the 9th dart now adds no points to the first 9 (before, the darts before the bust counted), because a bust scores nothing.
+- **First 9:**
+  - The verdict does not compare the first 9 with the full-leg average. That one includes the darts at a finish, so almost everyone would look like a strong starter.
+  - Instead it compares the first 9 with your **later scoring darts**: darts after the 9th in visits that start above 170, so not yet on a finish.
+  - It is paired leg by leg: the mean of (first 9 − later) per leg, with z ≥ 1.96 for "strong start" or "need time to settle". It needs 10 legs with a full first 9 and at least 3 later scoring darts, so it only uses 501 or longer.
+  - The table shows first 9, later scoring darts and the whole leg as per-leg averages over the compared legs, so its first 9 − later is exactly the gap the verdict names. The first 9 over all legs (as on the dashboard) is in the note.
+- **Darts at the double:**
+  - Counts darts thrown while you stand on a one-dart finish (2–40 even, 50), in **double-out** legs only. Under straight out almost every score up to 60 would count.
+  - A leg is left out when a visit that started at 170 or less was entered as a total, because its single darts are unknown. The page says how many.
+  - Per leg won: the average, and the spread over 1, 2, 3, 4–6 and 7+.
+  - Legs where you reached a double without checking out are noted separately.
+  - Over time: per week (Monday), up to the last 12 weeks with legs won. The earlier half of your legs won is compared with the recent half (Welch z, 10 legs per half) for "getting quicker", "needs more darts" or "about the same".
+- **Specs.** `tests/roadmap/phase-28-legs.test.ts` (8):
+  - strong start, slow start, steady and too few;
+  - the table's gap equals the verdict's;
+  - visits on a finish left out;
+  - agreement with the dashboard;
+  - darts at the double, the seat and the exclusions;
+  - weeks and the change.
+
+  `apps/web/test/phase-28-ui.test.tsx` (1).

@@ -80,6 +80,19 @@ export interface Visit {
 /** Darts thrown in a visit, whether entered dart by dart or as a total. */
 export const dartsIn = (v: Visit): number => v.totalDarts ?? v.darts.length;
 
+/**
+ * Points of darts `from`..`to` (0-based, `to` exclusive) of a visit. A bust scores nothing; a visit entered as a
+ * total has no single darts, so its points are shared evenly over its darts.
+ */
+export function visitPoints(v: Visit, from: number, to: number): number {
+  const n = dartsIn(v);
+  if (to <= from) return 0;
+  if (v.result === 'bust') return 0;
+  if (v.totalDarts !== undefined) return (v.scored * (to - from)) / n;
+  const left = (i: number) => (i < n ? v.before[i]! : v.start - v.scored);
+  return left(from) - left(to);
+}
+
 /** Can this visit be entered as a total right now? (Nothing thrown yet this visit, and in the game.) */
 export const canEnterTotal = (s: X01State): boolean =>
   s.winner === null && s.visit.darts.length === 0 && (s.players[s.current]!.opened || s.config.inRule === 'straight');

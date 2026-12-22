@@ -1,7 +1,7 @@
 /** X01 dashboard numbers for "you" across sessions (the session's seat, else the first player), derived by replaying their events. */
 import { canFinish, minDartsToFinish } from '@dft/core';
 import { replay } from '../game-mode';
-import { dartsIn, x01, type X01Config, type X01Event } from './x01';
+import { dartsIn, visitPoints, x01, type X01Config, type X01Event } from './x01';
 
 export interface X01Stats {
   readonly legsPlayed: number;
@@ -41,14 +41,7 @@ export function x01Stats(sessions: readonly { config: X01Config; events: readonl
       const take = Math.max(0, Math.min(n, 9 - before));
       if (take > 0) {
         f9Darts += take;
-        if (total) {
-          // A total has no single darts: count its points in proportion.
-          f9Points += (v.scored * take) / n;
-        } else {
-          // Points of the first `take` darts: from the remaining scores recorded before each dart.
-          const after = take < n ? v.before[take]! : v.result === 'bust' ? v.start : v.start - v.scored;
-          f9Points += v.result === 'bust' && take === n ? 0 : v.start - after;
-        }
+        f9Points += visitPoints(v, 0, take);
       }
       legDarts.set(v.leg, before + n);
       for (const r of v.before) if (r >= 2 && r <= 170 && minDartsToFinish(r, out) === 1) atDouble++;

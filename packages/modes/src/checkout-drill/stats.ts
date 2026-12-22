@@ -38,10 +38,15 @@ export function playedRounds(sessions: readonly DrillSessionData[]): { config: C
   );
 }
 
-/** Success per finish across all sessions, keyed by score. Scores never played are absent. */
-export function finishStats(sessions: readonly DrillSessionData[]): Record<number, FinishStat> {
+/**
+ * Success per finish across all sessions, keyed by score. Scores never played are absent.
+ * `style` keeps only darts thrown at the board or only quiz answers: knowing a route isn't checking it out, so
+ * the stats screen, the training plan and board drills look at one kind at a time.
+ */
+export function finishStats(sessions: readonly DrillSessionData[], o: { readonly style?: 'board' | 'quiz' } = {}): Record<number, FinishStat> {
   const acc: Record<number, { quiz: Tally; board: Tally }> = {};
   for (const { config, round } of playedRounds(sessions)) {
+    if (o.style && (config.style === 'quiz') !== (o.style === 'quiz')) continue;
     const e = (acc[round.score] ??= { quiz: { attempts: 0, successes: 0 }, board: { attempts: 0, successes: 0 } });
     const t = config.style === 'quiz' ? e.quiz : e.board;
     t.attempts++;

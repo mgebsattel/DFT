@@ -28,10 +28,11 @@ function setup() {
 
 describe('Phase 2 – personalisation in the app', () => {
   it('shows success per finish and the weakest finishes', async () => {
-    const { repos } = setup();
+    const { user, repos } = setup();
     await seed(repos, 61, ['S20 D20', 'S20 D20', 'T15 D8']); // S20 D20 doesn't check out 61
     await seed(repos, 62, ['T10 D16', 'T10 D16']);
     await go('stats');
+    await user.click(await screen.findByRole('radio', { name: /Quiz/ }));
     const weakest = await screen.findByRole('region', { name: 'Weakest finishes' });
     const rows = within(weakest).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('61');
@@ -39,10 +40,23 @@ describe('Phase 2 – personalisation in the app', () => {
     expect(screen.getByRole('region', { name: 'All finishes' })).toBeInTheDocument();
   });
 
+  it('colours the finishes by darts thrown at the board, not by quiz answers', async () => {
+    const { user, repos } = setup();
+    await seed(repos, 61, ['T15 D8', 'T15 D8']); // quiz only: right both times
+    await go('stats');
+    const grid = await screen.findByRole('region', { name: 'All finishes' });
+    expect(within(grid).getByText('61')).toHaveClass('unplayed');
+    expect(screen.getByText(/No finishes thrown at the board yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Weakest finishes' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /Quiz/ }));
+    expect(within(screen.getByRole('region', { name: 'All finishes' })).getByText('61')).not.toHaveClass('unplayed');
+  });
+
   it('starts a weakest-first drill from the stats screen', async () => {
     const { user, repos } = setup();
     await seed(repos, 61, ['S20 D20', 'S20 D20']);
     await go('stats');
+    await user.click(await screen.findByRole('radio', { name: /Quiz/ }));
     await user.click(await screen.findByRole('button', { name: /Train weakest finishes/ }));
     expect(await screen.findByText(/Weakest first/)).toBeInTheDocument();
     expect(await screen.findByLabelText('Finish')).toHaveTextContent('61'); // only the weakest finishes
