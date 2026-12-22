@@ -675,3 +675,25 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 .camera .stack .check { margin-top: 0; }
 .camera code { font-size: 0.8em; overflow-wrap: anywhere; }
 .camera ul { padding-left: 1.1rem; margin: 0.5rem 0; display: grid; gap: 0.3rem; }
+
+/* Leg timeline (phase 30) */
+.leg-timeline h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.leg-timeline p { margin: 0.4rem 0; }
+.tl-legs { margin-bottom: 0.3rem; }
+.tl-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.4rem 0 0.2rem; }
+.tl-chart { display: block; overflow: visible; margin-bottom: 0.6rem; }
+.tl-key { display: inline-block; width: 1.1rem; vertical-align: middle; border-top: 2px solid var(--green); }
+.tl-key.k1 { border-top: 2px dashed var(--cream); }
+.tl-key.k2 { border-top: 2px dashed var(--gold); }
+.tl-key.k3 { border-top: 2px dashed var(--muted); }
+.tl-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tl-series.k0 { --tl: var(--green); }
+.tl-series.k1 { --tl: var(--cream); }
+.tl-series.k2 { --tl: var(--gold); }
+.tl-series.k3 { --tl: var(--muted); }
+.tl-series .tl-line { stroke: var(--tl); }
+.tl-series:not(.k0) .tl-line { stroke-dasharray: 6 4; stroke-width: 1.5; }
+.tl-dot { fill: var(--tl); stroke: var(--surface); stroke-width: 2; }
+.tl-dot.bust { fill: var(--surface); stroke: var(--red); stroke-width: 2; }
+.tl-table td.bust { color: var(--red); }
+.tl-table td.checkout { color: var(--green); font-weight: 600; }

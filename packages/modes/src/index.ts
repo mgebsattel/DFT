@@ -8,6 +8,7 @@ export * from './calibration';
 export * from './x01/x01';
 export * from './x01/stats';
 export * from './x01/legs';
+export * from './x01/timeline';
 export * from './training/around-the-clock';
 export * from './training/bobs-27';
 export * from './training/cricket';

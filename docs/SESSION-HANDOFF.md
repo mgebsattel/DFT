@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-22)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§44.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§45.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 344 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–29 done, phase 5 is
+- **Checks:** 355 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–30 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -97,6 +97,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 27 | Heatmap of your darts (Your board → Heatmap): density, hot spot, beds you land in (§42) |
 | 28 | Your legs (`#/legs`, X01): first 9 against later scoring darts, darts at the double per leg won and over time (§43) |
 | 29 | Camera input: Camera next to Pad/Board, `#/camera`, scorer protocol (`docs/SCORER-PROTOCOL.md`), simulated scorer, `npm run scorer-sim` (§44) |
+| 30 | Leg timeline (X01 end of game): score left per visit against darts, leg by leg, who led, visit-by-visit table (§45) |
 
 ### Notes on recent work
 
@@ -148,7 +149,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ### Suggested next (offered to the user, not yet agreed)
 
-All five suggestions from this list are built. A second list was offered on 2026-12-22 (below); the where to aim map, the heatmap of your darts, the first-9 comparison and darts at the double from it are built.
+All five suggestions from this list are built. A second list was offered on 2026-12-22 (below); the where to aim map, the heatmap of your darts, the first-9 comparison, darts at the double and the leg timeline from it are built.
 
 1. ~~Compare two periods~~: built as phase 21.
 2. ~~Your board~~: built as phase 22.
@@ -160,7 +161,7 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 
 ### Second list (offered 2026-12-22, not yet agreed)
 
-- **Graphs:** ~~where to aim map~~ (built as phase 26); ~~heatmap of where your darts land~~ (built as phase 27); an X01 leg timeline (remaining score per visit, you against your opponent); a practice calendar (days shaded by darts).
+- **Graphs:** ~~where to aim map~~ (built as phase 26); ~~heatmap of where your darts land~~ (built as phase 27); ~~an X01 leg timeline (remaining score per visit, you against your opponent)~~ (built as phase 30); a practice calendar (days shaded by darts).
 - **Analysis:** ~~first-9 average against your full-leg average~~ and ~~darts at the double per leg~~ (built as phase 28, Your legs); drift of your grouping within a session.
 - **Games:** finish duel against the computer; Halve-It; Catch 40 (61–100 in 6 darts). Shanghai and Killer were judged less useful for finishing.
 

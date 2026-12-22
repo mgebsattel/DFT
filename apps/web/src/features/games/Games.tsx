@@ -9,6 +9,7 @@ import { DartInput } from '../../components/DartInput';
 import { TotalPad } from '../../components/TotalPad';
 import { Stepper } from '../../components/Stepper';
 import { SessionThrows } from '../../components/ThrowReport';
+import { LegTimeline } from '../../components/LegTimeline';
 import { ChoiceSummaryView } from '../../components/ChoiceSummary';
 import { useSettings } from '../../app/profile';
 import { RouteChips } from '../../components/RouteChips';
@@ -445,7 +446,7 @@ function X01Screen({ id }: { id: string }) {
         ))}
       </section>
       {winner ? (
-        <Done title={`${state.winner === (session?.seat ?? 0) ? 'You win' : `${winner} wins`}!`} again="play/x01" session={session} extra={<ChoiceReport session={session} />}>
+        <Done title={`${state.winner === (session?.seat ?? 0) ? 'You win' : `${winner} wins`}!`} again="play/x01" session={session} extra={<><LegTimeline state={state} seat={session?.seat ?? 0} /><ChoiceReport session={session} /></>}>
           <p className="muted">Your 3-dart average {avg(session?.seat ?? 0)} · {state.visits.filter((v) => v.player === (session?.seat ?? 0) && v.result === 'checkout').length} legs won</p>
         </Done>
       ) : (

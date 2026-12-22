@@ -299,6 +299,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **27 – Heatmap of your darts** ✅ | Your board → Heatmap: a smooth density of every dart entered on the board (filtered by period, mode and target), the hot spot and the beds your darts land in; the Insights "Your throw" heat view uses the same layer |
 | **28 – Your legs** ✅ | `#/legs` from X01: first 9 against your later scoring darts leg by leg (strong start / need time to settle), darts at the double per leg won with its spread, week by week and earlier against recent legs |
 | **29 – Camera input** ✅ | Camera as a third dart input next to Pad and Board: an automatic scorer sends dart positions (board mm) over a WebSocket, the app records them like board taps; `#/camera` to connect; a simulated scorer from your scatter (in the app, and `npm run scorer-sim` as a network stand-in); correct the last dart, add darts the cameras never saw |
+| **30 – Leg timeline** ✅ | X01 end of game (also opened from History): each player's score left against darts thrown, leg by leg, with who threw first, how the leg was won, rounds ahead and lead changes, and a visit-by-visit table |
 
 ## 13. Key design decisions (summary)
 
@@ -1040,3 +1041,19 @@ questions: `docs/PHASE-8-PLAN.md`.
   - the WebSocket simulator: hello, throw at the aim, takeout, long frames, automatic visits.
 
   `apps/web/test/phase-29-ui.test.tsx` (5).
+
+## 45. Phase 30 status (2026-12-22)
+
+**Leg timeline** (logic in `packages/modes/src/x01/timeline.ts`; card in `apps/web/src/components/LegTimeline.tsx`, shown on the X01 end-of-game screen next to the aim report). It is the first item left on the second list of ideas ("an X01 leg timeline: remaining score per visit, you against your opponent").
+
+- **`legTimelines(state)`:** one entry per leg that has a finished visit. For each player, the steps are their finished visits in order, with the darts thrown in the leg so far (`dartsIn`, so a visit entered as its total counts its darts), the score left (`start − scored`, so a bust stays flat), the points, the result and the single darts. The open visit isn't shown. A player who isn't in yet (double in) stays at the start score.
+- **Who led:** round n compares each player's score after their nth visit (or their last one, if they didn't throw that round: the checkout round of the winner). The lowest score leads; a level round has no leader. `ahead` counts the rounds each player led, and `leadChanges` counts when the lead passed from one player to another (a level round in between doesn't count as a change). `starter` is the player of the leg's first visit.
+- **The card:**
+  - A leg picker when the match had more than one leg (it starts on the last leg).
+  - "X threw first · Y checked out N in D darts".
+  - With two or more players: "You ahead after a of n rounds, level after b, the lead changed c times."
+  - A chart of the score left against darts thrown. Your line is solid green; the others are dashed (cream, gold, grey). A bust is a red ring, a checkout a bigger dot. A line that didn't finish ends with its score.
+  - A table, one row per round: "62 → 39", "Bust → 41", "39 out".
+  - "You" is the session's seat, as elsewhere. Games reopened from History show the same screen.
+- **Checked in the browser** (mobile size): a 301 match against the Beginner computer over two legs. The picker switched legs, busts showed as red rings on a flat line and in red in the table, the checkout in green, and there were no console errors. The check found the last dart tick running into the "darts" label; the right margin is wider now. Not seen: a game between two profiles, three or four players, a leg with visits entered as totals, a long match with many legs in the picker.
+- **Specs.** `tests/roadmap/phase-30-timeline.test.ts` (9): visit by visit with darts and score left; a bust stays flat; a visit total moves by its darts; legs kept apart with the starter switching; an unfinished leg; double in; rounds ahead and lead changes; the checkout round; one player. `apps/web/test/phase-30-ui.test.tsx` (2).

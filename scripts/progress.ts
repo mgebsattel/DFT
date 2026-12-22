@@ -50,6 +50,7 @@ const PHASES: Record<number, string> = {
   27: 'Heatmap of your darts',
   28: 'Your legs',
   29: 'Camera input',
+  30: 'Leg timeline',
 };
 
 const root = join(import.meta.dirname, '..');
