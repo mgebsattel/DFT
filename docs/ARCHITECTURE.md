@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–26 are built; what each one delivered is in its status section (§14, §16–§41).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–27 are built; what each one delivered is in its status section (§14, §16–§42).
 
 ## 1. Goals
 
@@ -296,6 +296,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **24 – Session curve** ✅ | `#/curve`: hit rate against prediction by darts into a sitting (1–9, 10–30, 31–60, 61–100, 101–150, 151+), warm-up and tiredness verdicts, a suggested session length in darts and minutes |
 | **25 – CSV export** ✅ | History: "Darts (CSV)" (one row per thrown dart: aim, hit, on target, points, predicted, landing spot) and "Sessions (CSV)" (one row per session: darts, hit rate against prediction, minutes, result) |
 | **26 – Where to aim map** ✅ | `#/aim`: the board coloured by what a dart aimed at each spot is worth with your scatter (points per dart, or the chance to check out a score with 1–3 darts), the best spot, a tap readout and the best targets |
+| **27 – Heatmap of your darts** ✅ | Your board → Heatmap: a smooth density of every dart entered on the board (filtered by period, mode and target), the hot spot and the beds your darts land in; the Insights "Your throw" heat view uses the same layer |
 
 ## 13. Key design decisions (summary)
 
@@ -961,4 +962,23 @@ questions: `docs/PHASE-8-PLAN.md`.
   - checkout maps.
 
   `apps/web/test/phase-26-ui.test.tsx` (1).
+
+## 42. Phase 27 status (2026-12-22)
+
+**Heatmap of your darts** (Your board → "Heatmap"; logic in `packages/modes/src/analysis/throws.ts`; drawing in `apps/web/src/components/HeatLayer.tsx`).
+
+- **Logic:**
+  - **`heatBandwidth(n)`:** the kernel σ for `n` darts, 25·n^(−1/5) kept within 4–15 mm. A few darts read as a cloud, and more darts show finer structure.
+  - **`heatGrid`** (phase 8) gains `peak`, the centre of the densest cell, which is your hot spot.
+  - **`landingShares(landings)`:** the beds your darts landed in (from the tapped position, with off the board as "Miss"), most first, with darts and share.
+- **`HeatLayer`:**
+  - Drawn inside a `<Dartboard>`. The board is dimmed, then the density sits on top as a 2 mm canvas image.
+  - The tone mapping is a square root, so the edges of the cloud show and not just the peak. The colours come from the shared amber ramp starting at 0.3, and alpha rises with density.
+  - The hot spot gets a white ring with a dark halo. The image group is a `role="img"` with "Heatmap of N darts: hot spot in X".
+  - The ramp and canvas painting moved to `components/ramp.ts` (`ramp`, `RAMP_CSS`, `paintGrid`), which the aim map (phase 26) now shares.
+- **Your board:**
+  - "Spread" / "Heatmap" toggle. The heatmap takes every dart on the board, big singles and cricket included, or only darts aimed at the chosen target, within the period and mode filters.
+  - A legend, the hot-spot sentence, and a table "Where your darts land" (top 8 beds with a share bar).
+- **Insights:** the "Your throw" heat view (also shown after a game) uses `HeatLayer` instead of the old blocky cells.
+- **Specs.** `tests/roadmap/phase-27-heat.test.ts` (3): bandwidth, hot spot, and bed shares. `apps/web/test/phase-27-ui.test.tsx` (1).
 

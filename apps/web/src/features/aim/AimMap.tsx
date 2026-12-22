@@ -6,27 +6,11 @@ import {
 import { useSettings } from '../../app/profile';
 import { modelOf } from '../../app/plan';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
+import { RAMP_CSS, paintGrid, ramp } from '../../components/ramp';
 
 type Kind = 'points' | 'finish';
 const pct = (v: number) => (v > 0 && v < 0.01 ? '<1%' : `${Math.round(v * 100)}%`);
 const T20 = ALL_TARGETS.find((t) => t.ring === 'T' && t.number === 20)!;
-
-/**
- * Sequential ramp, one hue (amber) from dark to bright: low values sink into the dark surface, the best spots glow.
- * t in 0..1.
- */
-function ramp(t: number): [number, number, number] {
-  const h = 42 / 360, s = 0.25 + 0.7 * t, l = 0.1 + 0.55 * t;
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-  const f = (x: number) => {
-    x = (x + 1) % 1;
-    if (x < 1 / 6) return p + (q - p) * 6 * x;
-    if (x < 1 / 2) return q;
-    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
-    return p;
-  };
-  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
-}
 
 /** Where to aim (phase 26): the board coloured by what a dart aimed at each spot is worth with your scatter. */
 export function AimMap() {
@@ -112,20 +96,7 @@ function MapBoard({ map, kind, ref0, fmt, unit }: { map: Map2D; kind: Kind; ref0
   const lo = kind === 'points' ? map.min : 0;
   const hi = map.max;
   useEffect(() => {
-    const c = document.createElement('canvas');
-    c.width = c.height = map.size;
-    let ctx: CanvasRenderingContext2D | null = null;
-    try { ctx = c.getContext('2d'); } catch { ctx = null; }
-    if (!ctx) { setUrl(null); return; }
-    const img = ctx.createImageData(map.size, map.size);
-    for (let k = 0; k < map.values.length; k++) {
-      const v = map.values[k]!;
-      if (Number.isNaN(v)) continue;
-      const [r, g, b] = ramp(hi > lo ? (v - lo) / (hi - lo) : 0);
-      img.data[4 * k] = r; img.data[4 * k + 1] = g; img.data[4 * k + 2] = b; img.data[4 * k + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    setUrl(c.toDataURL());
+    setUrl(paintGrid(map.size, map.values, (v) => (Number.isNaN(v) ? null : [...ramp(hi > lo ? (v - lo) / (hi - lo) : 0), 255])));
   }, [map, lo, hi]);
 
   const R = map.radius;
@@ -169,7 +140,7 @@ function MapBoard({ map, kind, ref0, fmt, unit }: { map: Map2D; kind: Kind; ref0
       </svg>
       <div className="aim-legend" aria-hidden>
         <span>{fmt(lo)}</span>
-        <span className="aim-ramp" style={{ background: `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((t) => `rgb(${ramp(t).map(Math.round).join(',')})`).join(',')})` }} />
+        <span className="aim-ramp" style={{ background: RAMP_CSS }} />
         <span>{fmt(hi)} {unit}</span>
       </div>
       <p className="small aim-readout" aria-live="polite">

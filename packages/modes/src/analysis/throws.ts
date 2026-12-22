@@ -6,7 +6,7 @@
  * "along the ring" (clockwise positive: decides a neighbouring number). Big singles have no exact aim point,
  * and darts without a known aim (cricket) only count for the heat map.
  */
-import { aimPoint, parseSegment } from '@dft/core';
+import { aimPoint, label, parseSegment, segmentAt } from '@dft/core';
 import { thrownDarts, type StoredSession } from '../calibration';
 
 export interface Landing {
@@ -183,6 +183,29 @@ export interface HeatGrid {
   /** Row by row from the top (y = +extent), left to right; sums to 1 (all 0 without darts). */
   readonly values: number[];
   readonly max: number;
+  /** Centre of the densest cell (board mm, y up): your hot spot; null without darts. */
+  readonly peak: { readonly x: number; readonly y: number } | null;
+}
+
+/**
+ * Blur (kernel σ in mm) for a heat map of `n` darts (phase 27): wide for a few darts, so they read as a cloud rather
+ * than dots, narrower with more, so real structure shows. A rule-of-thumb n^(−1/5) scaling, kept within 4–15 mm.
+ */
+export function heatBandwidth(n: number): number {
+  return Math.min(15, Math.max(4, 25 * Math.max(1, n) ** -0.2));
+}
+
+export interface BedShare { readonly bed: string; readonly darts: number; readonly share: number }
+
+/** Which beds your darts landed in (as tapped on the board), most first; off the board is "Miss". */
+export function landingShares(ls: readonly Landing[]): BedShare[] {
+  const counts = new Map<string, number>();
+  for (const l of ls) {
+    const bed = label(segmentAt(l.at.x, l.at.y));
+    counts.set(bed, (counts.get(bed) ?? 0) + 1);
+  }
+  return [...counts].map(([bed, darts]) => ({ bed, darts, share: darts / ls.length }))
+    .sort((a, b) => b.darts - a.darts || a.bed.localeCompare(b.bed, 'en', { numeric: true }));
 }
 
 /** Kernel density of landing points on a grid over the board, for a heat map. */
@@ -205,9 +228,10 @@ export function heatGrid(points: readonly { x: number; y: number }[], o: { cell?
     }
   }
   const total = values.reduce((a, b) => a + b, 0);
-  let max = 0;
-  if (total > 0) for (let k = 0; k < values.length; k++) { values[k] = values[k]! / total; if (values[k]! > max) max = values[k]!; }
-  return { cell, size, extent, values, max };
+  let max = 0, top = -1;
+  if (total > 0) for (let k = 0; k < values.length; k++) { values[k] = values[k]! / total; if (values[k]! > max) { max = values[k]!; top = k; } }
+  const peak = top < 0 ? null : { x: -extent + ((top % size) + 0.5) * cell, y: extent - (Math.floor(top / size) + 0.5) * cell };
+  return { cell, size, extent, values, max, peak };
 }
 
 // ── Your board (phase 22) ──────────────────────────────────────────────────

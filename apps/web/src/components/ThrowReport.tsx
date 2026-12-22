@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { aimPoint, parseSegment } from '@dft/core';
-import { analyseThrows, heatGrid, landingsOf, type Landing, type StoredSession } from '@dft/modes';
+import { analyseThrows, landingsOf, type Landing, type StoredSession } from '@dft/modes';
+import { HeatLayer } from './HeatLayer';
 import { Dartboard } from './Dartboard';
 
 const mm = (v: number | null | undefined, d = 0) => (v === null || v === undefined ? '–' : `${v.toFixed(d)} mm`);
@@ -25,7 +26,7 @@ export function ThrowReport({ landings }: { landings: readonly Landing[] }) {
   const all = useMemo(() => analyseThrows(landings), [landings]);
   const shown = useMemo(() => (target === 'all' ? landings : landings.filter((l) => l.aim === target)), [landings, target]);
   const a = useMemo(() => (target === 'all' ? all : analyseThrows(shown)), [all, shown, target]);
-  const grid = useMemo(() => (view === 'heat' ? heatGrid(shown.map((l) => l.at)) : null), [view, shown]);
+  const points = useMemo(() => shown.map((l) => l.at), [shown]);
   const seg = target === 'all' ? null : parseSegment(target);
   const aim = seg ? aimPoint(seg) : null;
 
@@ -49,13 +50,7 @@ export function ThrowReport({ landings }: { landings: readonly Landing[] }) {
       </div>
       <div className="throw-board">
         <Dartboard readOnly label="Where your darts landed" onDart={() => undefined}>
-          {grid && grid.max > 0 && grid.values.map((v, k) => v > grid.max * 0.04 ? (
-            <rect
-              key={k} className="heat-cell"
-              x={-grid.extent + (k % grid.size) * grid.cell} y={-grid.extent + Math.floor(k / grid.size) * grid.cell}
-              width={grid.cell} height={grid.cell} style={{ opacity: 0.15 + 0.75 * (v / grid.max) }}
-            />
-          ) : null)}
+          {view === 'heat' && points.length > 0 && <HeatLayer points={points} />}
           {view === 'dots' && shown.map((l, i) => (
             <circle key={i} data-testid="landing" cx={l.at.x} cy={-l.at.y} r={3} className={`landing ${l.aim && l.hit === l.aim ? 'on-target' : ''}`} />
           ))}

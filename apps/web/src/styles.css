@@ -360,7 +360,10 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .throw-controls { gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .landing { fill: #ffd84a; stroke: #111; stroke-width: 0.8; opacity: 0.85; }
 .landing.on-target { fill: #7dffb0; }
-.heat-cell { fill: #ff7a1a; pointer-events: none; }
+.heat-dim { fill: rgba(10, 12, 11, 0.74); pointer-events: none; }
+.heat-image { pointer-events: none; }
+.heat-peak circle { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.heat-peak circle.halo { stroke: #111; stroke-width: 5; }
 .aim-cross { stroke: #fff; stroke-width: 1.6; fill: none; }
 .grouping { fill: none; stroke: #7dc8ff; stroke-width: 1.4; stroke-dasharray: 3 2; }
 .bias-arrow { stroke: #7dc8ff; stroke-width: 2; }
