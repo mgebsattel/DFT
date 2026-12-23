@@ -77,7 +77,7 @@ export function FinishMap() {
       <p className="muted">
         Every finish from 2 to 170.{' '}
         {layer === 'board'
-          ? <>Colour: your checkouts in one visit (trainer at the board, X01, 121) against a player who scatters like you ({Math.round(settings.throwSigma)} mm). Only clear differences are coloured.</>
+          ? <>Colour: your checkouts in one visit (trainer at the board, X01, 121, duels) against a player who scatters like you ({Math.round(settings.throwSigma)} mm). Only clear differences are coloured.</>
           : <>Colour: how well you know the route in the quiz.</>}
       </p>
       <Segmented value={layer} options={[['board', 'At the board'], ['quiz', 'Routes']]} onChange={(v) => setLayer(v as Layer)} />
@@ -132,7 +132,7 @@ export function FinishMap() {
 }
 
 function ScoreDetail({ cell: c, layer, route, onPractise }: { cell: FinishCell; layer: Layer; route: string[] | null; onPractise: () => void }) {
-  const sources = [['the trainer', c.board.trainer], ['X01', c.board.x01], ['121', c.board.ladder]].filter(([, n]) => n).map(([k, n]) => `${n} in ${k}`).join(', ');
+  const sources = [['the trainer', c.board.trainer], ['X01', c.board.x01], ['121', c.board.ladder], ['duels', c.board.duel]].filter(([, n]) => n).map(([k, n]) => `${n} in ${k}`).join(', ');
   return (
     <section className="card fm-detail" aria-label={`Finish ${c.score}`}>
       <div className="fm-detail-head">

@@ -10,13 +10,14 @@ import { setupDrill } from './setup-drill/setup-drill';
 import { aroundTheClock } from './training/around-the-clock';
 import { bobs27 } from './training/bobs-27';
 import { cricket } from './training/cricket';
+import { finishDuel } from './training/finish-duel';
 import { oneTwentyOne } from './training/one-twenty-one';
 import { scoring } from './training/scoring';
 import { x01 } from './x01/x01';
 
 type AnyMode = Pick<GameMode<any, any, any>, 'id' | 'init' | 'summary'>;
 const MODES = new Map<string, AnyMode>(
-  ([checkoutDrill, setupDrill, x01, oneTwentyOne, scoring, aroundTheClock, bobs27, cricket] as AnyMode[]).map((m) => [m.id, m]),
+  ([checkoutDrill, setupDrill, x01, oneTwentyOne, finishDuel, scoring, aroundTheClock, bobs27, cricket] as AnyMode[]).map((m) => [m.id, m]),
 );
 
 const strings = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');

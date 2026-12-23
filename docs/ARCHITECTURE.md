@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–34 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§49).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–35 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§50).
 
 ## 1. Goals
 
@@ -304,6 +304,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **32 – True preview & less work per page** ✅ | The Strategy preview uses the scatter the advice uses; preview and finish map run in a worker; sessions are read from the device once; backup file only when due; analysis pages load when opened |
 | **33 – Tablet landscape layout** ✅ | On an iPad in landscape (and on computers) games show scores and hints on the left and the input on the right, without scrolling; the other pages use two or three columns; phones unchanged |
 | **34 – Screen stays on, camera reconnects** ✅ | The screen doesn't dim or lock during a game or drill; a lost camera scorer connection comes back by itself, with a note to check the visit; `apps/web` declares React |
+| **35 – Finish duel** ✅ | You and the computer race to check out the same finish, three darts at a time; first to 1, 3, 5 or 10 rounds; the computer at your own level or Pro to Beginner |
 
 ## 13. Key design decisions (summary)
 
@@ -1128,3 +1129,17 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Dependencies.** `react` and `react-dom` are declared in `apps/web`. They were only installed because the test library needs them.
 - **Checked in the browser:** a dropped connection and a scorer restart in an X01 game, with darts recorded after both; the lock taken on starting a game and given back on leaving, in Chromium. Not checked on a real iPad or phone.
 - **Specs.** `tests/roadmap/phase-34-reliable.test.ts` and `apps/web/test/phase-34-ui.test.tsx`.
+
+## 50. Phase 35 status (2026-12-23)
+
+**Finish duel.** `finishDuel` in `packages/modes/src/training/finish-duel.ts` (mode id `finish-duel`), on the Play page under Finishing.
+
+- **Rules.** Both start on the same finish and take turns of three darts; a bust puts back the visit's start. The first to check out wins the round. Throwing first is an advantage, so the start alternates. The first to `target` rounds wins; "End duel" stops early, without a winner.
+- **Finishes** come from a range (3-dart finishes only, never the same twice running). They and the computer's darts are fixed by the config's `seed`, the round and the dart, so replays and undo can't change them.
+- **Computer.** It aims like the X01 computer (`engineAim` in `x01/bot.ts`: fewest expected visits) and lands with its level's round scatter. "Your level" uses your measured scatter size, without your aim bias or the shape of your scatter, and is stored as "Even".
+- **Your plan** is the one of the 121 ladder (`planVisit`): the best route, or a set-up when there is no finish.
+- **Only your darts count.** The computer's darts are events with `bot: true`; `thrownDarts` and the finish map (own source, `duel`) leave them out. A session in which only the computer has thrown is no training day (X01 too). Your highest duel checkout is a personal best.
+- **Shared with X01** (`features/games/computer.ts`, `undoCount`): the computer's pace, warming the leg engine, undo across its darts. X01 no longer offers Undo before your first dart when the computer starts.
+- **Screen.** The input stays mounted during the computer's turn (disabled), so camera input keeps its visit; the result of a round is a line above the scores. The rows keep their height, so the buttons don't move when the turn changes.
+- **Checked in the browser:** a whole duel, reopening one from History, and X01 against the computer with undo; 1024×650 and phone width, no console errors. Not checked: camera input in a duel, a real iPad or phone.
+- **Specs.** `tests/roadmap/phase-35-duel.test.ts` and `apps/web/test/phase-35-ui.test.tsx`.

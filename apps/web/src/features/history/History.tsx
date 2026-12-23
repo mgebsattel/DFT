@@ -7,7 +7,7 @@ import { useProfiles } from '../../app/profiles';
 import { navigate } from '../../app/router';
 import { describeConfig } from '../checkout-trainer/describe';
 import { describeSetupConfig } from '../setup-trainer/SetupTrainer';
-import { MODE_REGISTRY, dartsCsv, isReadableSession, sessionsCsv, type DatedSession, type SetupDrillConfig, type X01Config } from '@dft/modes';
+import { MODE_REGISTRY, dartsCsv, isReadableSession, sessionsCsv, type DatedSession, type FinishDuelConfig, type SetupDrillConfig, type X01Config } from '@dft/modes';
 import { useSettings } from '../../app/profile';
 import { modelOf } from '../../app/plan';
 import { dayOf } from '../../app/progress';
@@ -22,6 +22,10 @@ function describeSession(r: Row): string {
     case 'x01': {
       const c = r.config as unknown as X01Config;
       return `X01 ${c.startScore} · ${c.players.join(' v ')}`;
+    }
+    case 'finish-duel': {
+      const c = r.config as unknown as FinishDuelConfig;
+      return `Finish duel · ${c.min === c.max ? c.min : `${c.min}–${c.max}`} · v Computer (${c.opponent.name})`;
     }
     default: return MODE_REGISTRY.find((m) => m.id === r.modeId)?.name ?? r.modeId;
   }
@@ -42,6 +46,7 @@ function scoreText(r: Row): string {
   }
   if (r.modeId === 'scoring') return s.average == null ? '–' : `Ø ${(s.average as number).toFixed(1)}`;
   if (r.modeId === '121') return s.highest == null ? `0/${s.rounds}` : `up to ${String(s.highest)}`;
+  if (r.modeId === 'finish-duel') return Array.isArray(s.score) ? s.score.join('–') : '–';
   if (r.modeId === 'cricket') return s.marksPerRound == null ? '–' : `${(s.marksPerRound as number).toFixed(1)} MPR`;
   const aims = s.aims as { best: number; decisions: number } | undefined;
   if (r.modeId === 'checkout-drill' && (r.config as { style?: string }).style === 'sim' && aims) return `${aims.best}/${aims.decisions} best aims`;

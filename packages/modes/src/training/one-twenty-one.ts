@@ -8,7 +8,7 @@ import {
   type Explanation, type OutRule,
 } from '@dft/core';
 import type { GameMode, ModeSummary } from '../game-mode';
-import { strategyOptions, type CheckoutDrillConfig } from '../checkout-drill/checkout-drill';
+import { strategyOptions, type CheckoutDrillConfig, type StrategyFields } from '../checkout-drill/checkout-drill';
 
 export interface OneTwentyOneConfig extends Pick<CheckoutDrillConfig, 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec' | 'doubleRatios'> {
   readonly start: number;
@@ -75,6 +75,17 @@ function nextTarget(s: OneTwentyOneState, attempt: LadderAttempt): OneTwentyOneS
   return { ...s, history, safe, target, current: over ? null : turn(target) };
 }
 
+/** What to aim at for the rest of a visit: the best route, or a set-up when there is no finish (`more`: another visit follows). */
+export function planVisit(c: StrategyFields, remaining: number, dartsLeft: number, visitStart: number, more: boolean): readonly string[] {
+  const o = strategyOptions(c);
+  const route = bestRoute(remaining, dartsLeft, o);
+  if (route) return route.map(label);
+  if (more && o.throwModel && remaining <= LEG_MAX_SCORE) {
+    return adviseLeg(remaining, dartsLeft, { throwModel: o.throwModel, outRule: o.outRule }, visitStart).aims.map(label);
+  }
+  return adviseSetup(remaining, dartsLeft, o).aims.map(label);
+}
+
 export const oneTwentyOne: GameMode<OneTwentyOneConfig, OneTwentyOneState, OneTwentyOneEvent> & {
   readonly defaultConfig: OneTwentyOneConfig;
   /** What to aim at now: the rest of the best route, or set-up aims when there's no finish this visit. */
@@ -126,13 +137,7 @@ export const oneTwentyOne: GameMode<OneTwentyOneConfig, OneTwentyOneState, OneTw
   plan(s) {
     const cur = s.current;
     if (!cur) return null;
-    const o = strategyOptions(s.config);
-    const route = bestRoute(cur.remaining, cur.dartsLeft, o);
-    if (route) return route.map(label);
-    if (cur.visit < s.config.visits && o.throwModel && cur.remaining <= LEG_MAX_SCORE) {
-      return adviseLeg(cur.remaining, cur.dartsLeft, { throwModel: o.throwModel, outRule: o.outRule }, cur.visitStart).aims.map(label);
-    }
-    return adviseSetup(cur.remaining, cur.dartsLeft, o).aims.map(label);
+    return planVisit(s.config, cur.remaining, cur.dartsLeft, cur.visitStart, cur.visit < s.config.visits);
   },
 
   explainCurrent(s) {

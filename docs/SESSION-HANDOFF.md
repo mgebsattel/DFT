@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-23)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§49.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§50.
 
 ## What DFT is
 
@@ -26,7 +26,7 @@ describes it for users.
 | Package | Contents |
 |---|---|
 | `packages/core` | Board, segments, route search, heuristic evaluators, explainer, set-up advisor (`setup.ts`), probability engine (`probability/`: geometry, throw models incl. elliptical scatter, checkout DP, leg engine `leg.ts`) |
-| `packages/modes` | Game modes as plugins (event-sourced: config + events, replayed): checkout drill, set-up drill, X01 (+ computer opponent `x01/bot.ts`, `x01/stats.ts`), Around the Clock, Bob's 27, Cricket, 121, scoring; calibration; insights (`insights/insights.ts`); doubles report and ratios (`analysis/doubles.ts`); training plan (`training/plan.ts`); goals, streaks, bests (`progress/progress.ts`) |
+| `packages/modes` | Game modes as plugins (event-sourced: config + events, replayed): checkout drill, set-up drill, X01 (+ computer opponent `x01/bot.ts`, `x01/stats.ts`), Around the Clock, Bob's 27, Cricket, 121, finish duel, scoring; calibration; insights (`insights/insights.ts`); doubles report and ratios (`analysis/doubles.ts`); training plan (`training/plan.ts`); goals, streaks, bests (`progress/progress.ts`) |
 | `packages/storage` | Repository interfaces, memory + Dexie implementations, profiles (`profiles.ts`, `scopeToProfile`), export/import (`transfer.ts`) |
 | `apps/web` | React UI: `src/app` (App, router, repos, profiles, settings), `src/features/*` (one folder per screen), `src/components` (DartPad, Dartboard, DartInput, RouteExplainer, …), `src/workers` (slow analyses, called through `src/app/analysis.ts`) |
 | `apps/cli` | Small command-line tool (`npm run dft`) |
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 423 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–34 done, phase 5 is
+- **Checks:** 449 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–35 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -102,9 +102,11 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 32 | Strategy preview with your real scatter; preview and finish map in a worker; sessions read once; pages on demand (§47) |
 | 33 | Tablet landscape: input beside the scores in games, other pages in columns (§48) |
 | 34 | Screen stays on while you play; the camera scorer reconnects by itself; React declared in `apps/web` (§49) |
+| 35 | Finish duel against the computer (`finish-duel`, §50) |
 
 ### Notes on recent work
 
+- **Computer darts (phase 35):** events with `bot: true`. Any new analysis must skip them. Code shared by X01 and the duel is in `features/games/computer.ts`.
 - **Phase 34:** a play screen that doesn't use `PlayArea` needs `<KeepAwake />`. The user still has to confirm on the iPad that the screen stays on (installed app: iPadOS 18.4 or newer).
 - **Wide layout (phase 33):** play screens go through `PlayArea`; pages in two halves use `.split`. All wide rules sit in one media query at the end of `styles.css`; everything outside it is the phone layout.
 - **Sessions (phase 32):** the app's `repos.sessions.list()` comes from memory after the first read. Don't change the rows; writes that bypass the app's repositories need `refresh()`. New slow analyses go into `workers/tasks.ts`.
@@ -172,7 +174,7 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 
 - **Graphs:** ~~where to aim map~~ (built as phase 26); ~~heatmap of where your darts land~~ (built as phase 27); ~~an X01 leg timeline (remaining score per visit, you against your opponent)~~ (built as phase 30); a practice calendar (days shaded by darts).
 - **Analysis:** ~~first-9 average against your full-leg average~~ and ~~darts at the double per leg~~ (built as phase 28, Your legs); drift of your grouping within a session.
-- **Games:** finish duel against the computer; Halve-It; Catch 40 (61–100 in 6 darts). Shanghai and Killer were judged less useful for finishing.
+- **Games:** ~~finish duel against the computer~~ (built as phase 35); Halve-It; Catch 40 (61–100 in 6 darts). Shanghai and Killer were judged less useful for finishing.
 
 ### Other ideas (not agreed yet)
 
@@ -180,7 +182,7 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 - Default X01 player names from the active profile (shared games read "You v Sam" in the other profile's History).
 - Each player's own strategy in shared games (hints follow the profile that started the game).
 - Elliptical scatter for the computer opponent (it uses round scatter only).
-- More games from the user's list: finish duel against the computer, Catch 40, Halve-It, Shanghai, Killer.
+- More games from the user's list: Catch 40, Halve-It, Shanghai, Killer.
 - **Insights on first open:** the first Insights run after each app start still rates every X01 game (about 20 ms each plus a leg-engine build of about 1 s), in the background worker. Removing it needs a cache stored on the device (Dexie, keyed by the throw-model id, which changes when the scatter is refitted).
 - **Board marker:** 52 px above the fingertip (44 px plus one marker diameter, phase 19). The user may still tune it after trying it on the phone.
 - **On hold:** live sync between devices (needs a backend). Export / Import and the backup reminder cover it for now.

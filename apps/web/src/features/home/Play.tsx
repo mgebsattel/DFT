@@ -2,7 +2,7 @@ import { MODE_REGISTRY } from '@dft/modes';
 import { ModeGrid } from '../../components/ModeGrid';
 import { BackupReminder } from '../../components/Backup';
 
-const FINISHING = ['checkout-drill', 'setup-drill', '121'];
+const FINISHING = ['checkout-drill', 'setup-drill', '121', 'finish-duel'];
 
 /** Every way to play: finishing drills first, then games and practice routines. */
 export function Play() {

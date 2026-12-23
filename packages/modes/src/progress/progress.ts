@@ -7,6 +7,7 @@ import { effectiveEvents, replay } from '../game-mode';
 import { thrownDarts, type StoredSession } from '../calibration';
 import { doublesReport } from '../analysis/doubles';
 import { scoring, scoringSummary, type ScoringConfig, type ScoringEvent } from '../training/scoring';
+import { finishDuel, type FinishDuelConfig, type FinishDuelEvent } from '../training/finish-duel';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from '../training/one-twenty-one';
 import { bobs27, type Bobs27Config, type Bobs27Event } from '../training/bobs-27';
 import { aroundTheClock, atcBullsNeeded, type AroundTheClockConfig, type AroundTheClockEvent } from '../training/around-the-clock';
@@ -33,9 +34,9 @@ export function weekStart(day: string): string {
   return addDays(day, -dow);
 }
 
-const played = (s: StoredSession) => effectiveEvents(s.events as { type: string }[]).length > 0;
+const played = (s: StoredSession) => effectiveEvents(s.events as { type: string; bot?: boolean }[]).some((e) => !e.bot);
 
-/** Days you trained: a session with at least one dart or answer (undo doesn't count) was started or played on it. */
+/** Days you trained: a session with at least one dart or answer of yours (undo doesn't count) was started or played on it. */
 export function trainingDays(sessions: readonly DatedSession[], dayOf: (ts: number) => string): Set<string> {
   const days = new Set<string>();
   for (const s of sessions) {
@@ -167,6 +168,9 @@ export function sessionMetrics(s: DatedSession): Metric[] {
   } else if (s.modeId === oneTwentyOne.id) {
     const h = oneTwentyOne.summary(replay(oneTwentyOne, s.config as OneTwentyOneConfig, s.events as OneTwentyOneEvent[])).highest as number | null;
     if (h !== null) out.push({ key: '121', label: '121: highest checkout', value: h, better: 'higher' });
+  } else if (s.modeId === finishDuel.id) {
+    const h = finishDuel.summary(replay(finishDuel, s.config as FinishDuelConfig, s.events as FinishDuelEvent[])).highest as number | null;
+    if (h !== null) out.push({ key: 'duel', label: 'Finish duel: highest checkout', value: h, better: 'higher' });
   } else if (s.modeId === bobs27.id) {
     const st = replay(bobs27, s.config as Bobs27Config, s.events as Bobs27Event[]);
     if (bobs27.isFinished(st)) out.push({ key: 'bobs-27', label: "Bob's 27: score", value: st.score, better: 'higher' });

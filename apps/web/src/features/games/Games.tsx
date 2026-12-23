@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { LEG_MAX_SCORE, SKILL_LEVELS, gaussianModel, hitRates, legSolver, throwModelFor, type ThrowModel } from '@dft/core';
+import { LEG_MAX_SCORE, SKILL_LEVELS, gaussianModel, throwModelFor } from '@dft/core';
 import {
-  CRICKET_NUMBERS, DEFAULT_X01_CONFIG, aroundTheClock, atcAim, atcBullsNeeded, atcJumps, bobs27, bobsAim, canEnterTotal, dartsIn, botDarts, effectiveEvents, x01Strategy, cricket, isBotTurn, targetLabel, x01,
+  CRICKET_NUMBERS, DEFAULT_X01_CONFIG, aroundTheClock, atcAim, atcBullsNeeded, atcJumps, bobs27, bobsAim, canEnterTotal, dartsIn, botDarts, x01Strategy, cricket, isBotTurn, targetLabel, undoCount, x01,
   summariseChoices, x01Choices, type ChoiceSummary,
-  type AroundTheClockConfig, type Bobs27Config, type CricketConfig, type X01Config, type X01Event, type X01Hint, type X01State,
+  type AroundTheClockConfig, type Bobs27Config, type CricketConfig, type X01Config, type X01Hint, type X01State,
 } from '@dft/modes';
 import { DartInput } from '../../components/DartInput';
 import { TotalPad } from '../../components/TotalPad';
@@ -19,17 +19,12 @@ import { navigate } from '../../app/router';
 import { strategyConfig } from '../../app/profile';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { startGame, useGame } from './session';
+import { ratesText, useComputerThrows, useWarmLegEngine } from './computer';
+import { FinishDuelScreen, FinishDuelSetup } from './FinishDuel';
 import { OneTwentyOneScreen, OneTwentyOneSetup } from './OneTwentyOne';
 import { ScoringScreen, ScoringSetup } from './Scoring';
 import { NewBests } from '../../components/NewBests';
 import { PlayArea } from '../../components/PlayArea';
-
-const rates = (levelId: string) => {
-  const l = Object.values(SKILL_LEVELS).find((x) => x.id === levelId);
-  if (!l) return '';
-  const h = hitRates(gaussianModel(l.sigma));
-  return `T20 ${Math.round(h.t20 * 100)}%, D16 ${Math.round(h.d16 * 100)}%`;
-};
 
 const players = (text: string) => {
   const names = text.split(',').map((x) => x.trim()).filter(Boolean);
@@ -43,6 +38,7 @@ export function GameSetup({ modeId }: { modeId: string }) {
     case 'x01': return <X01Setup />;
     case 'around-the-clock': return <AtcSetup />;
     case '121': return <OneTwentyOneSetup />;
+    case 'finish-duel': return <FinishDuelSetup />;
     case 'scoring': return <ScoringSetup />;
     case 'bobs-27': return <BobsSetup />;
     case 'cricket': return <CricketSetup />;
@@ -138,7 +134,7 @@ function X01Setup() {
         </label>
         {opponent !== 'none' && (
           <p className="muted small">
-            Plays the leg engine's best aims and lands where a {Object.values(SKILL_LEVELS).find((l) => l.id === opponent)!.name.toLowerCase()} player would ({rates(opponent)}).
+            Plays the leg engine's best aims and lands where a {Object.values(SKILL_LEVELS).find((l) => l.id === opponent)!.name.toLowerCase()} player would ({ratesText(level!.sigma)}).
           </p>
         )}
         {lineUp.length > 1 && (
@@ -243,6 +239,7 @@ export function GameScreen({ id, modeId }: { id: string; modeId: string }) {
     case 'x01': return <X01Screen id={id} />;
     case 'around-the-clock': return <AtcScreen id={id} />;
     case '121': return <OneTwentyOneScreen id={id} />;
+    case 'finish-duel': return <FinishDuelScreen id={id} />;
     case 'scoring': return <ScoringScreen id={id} />;
     case 'bobs-27': return <BobsScreen id={id} />;
     case 'cricket': return <CricketScreen id={id} />;
@@ -288,32 +285,6 @@ function useHint(state: X01State | null): X01Hint | null | 'pending' {
     return () => clearTimeout(t);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return hint;
-}
-
-/**
- * Solve the leg engine in small slices while the game opens, so the first hint or computer dart doesn't stall the
- * page (a cold solve to 501 takes up to ~1.5 s at beginner level).
- */
-function useWarmLegEngine(state: X01State | null) {
-  const cfg = state?.config;
-  useEffect(() => {
-    if (!cfg) return;
-    const top = Math.min(cfg.startScore, LEG_MAX_SCORE);
-    const models = [
-      x01Strategy(cfg).throwModel, // the suggestion is computed with hints off too (default aim)
-      ...Object.values(cfg.bots ?? {}).map((sigma) => gaussianModel(sigma)),
-    ].filter((m): m is ThrowModel => !!m);
-    if (!models.length) return;
-    let n = 2;
-    let timer: ReturnType<typeof setTimeout>;
-    const step = () => {
-      n = Math.min(top, n + 12);
-      for (const m of models) legSolver(m, cfg.outRule).visits(n);
-      if (n < top) timer = setTimeout(step, 0);
-    };
-    timer = setTimeout(step, 0);
-    return () => clearTimeout(timer);
-  }, [cfg]);
 }
 
 /**
@@ -376,10 +347,8 @@ function ChoiceReport({ session }: { session: { modeId: string; config: unknown;
   );
 }
 
-const isBotDart = (e: X01Event) => e.type === 'dart' && !!e.bot;
-
 function X01Screen({ id }: { id: string }) {
-  const { session, state, dispatch, canUndo, events } = useGame(id, x01);
+  const { session, state, dispatch, events } = useGame(id, x01);
   const hint = useHint(state);
   const botTurn = !!state && isBotTurn(state);
   const [settings, saveSettings] = useSettings();
@@ -400,25 +369,18 @@ function X01Screen({ id }: { id: string }) {
     dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(aim ? { aim } : {}), ...(ownAim && ownAim !== suggested ? { ownAim: true } : {}) });
     setOwnAim(null);
   }
-  useWarmLegEngine(state);
-  // The computer throws its darts one at a time, so you can follow them.
-  useEffect(() => {
-    if (!state || !botTurn) return;
-    const t = setTimeout(() => {
-      const [hit] = botDarts(state);
-      if (hit) dispatch({ type: 'dart', hit, bot: true });
-    }, 450);
-    return () => clearTimeout(t);
-  }, [botTurn, events.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const game = state?.config;
+  // Your own model too: the suggestion is computed with hints off as well (default aim).
+  useWarmLegEngine(game, Math.min(game?.startScore ?? 0, LEG_MAX_SCORE), game?.outRule ?? 'double',
+    game ? [x01Strategy(game).throwModel, ...Object.values(game.bots ?? {}).map((sigma) => gaussianModel(sigma))] : []);
+  useComputerThrows(botTurn, events.length, () => {
+    const [hit] = state ? botDarts(state) : [];
+    if (hit) dispatch({ type: 'dart', hit, bot: true });
+  });
   /** Undo takes back the computer's darts together with your last one. */
-  function undo() {
-    // Count over the darts that still stand (earlier undos already removed some).
-    const live = effectiveEvents<X01Event>(events);
-    let n = 0;
-    while (n < live.length && isBotDart(live[live.length - 1 - n]!)) n++;
-    const count = Math.min(live.length, n + 1);
-    dispatch(...Array.from({ length: count }, () => ({ type: 'undo' as const })));
-  }
+  const undos = undoCount(events);
+  const canUndo = undos > 0;
+  const undo = () => dispatch(...Array.from({ length: undos }, () => ({ type: 'undo' as const })));
   if (session === undefined) return <Loading />;
   if (!session || !state) return <Missing />;
   const cfg = state.config;

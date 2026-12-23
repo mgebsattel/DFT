@@ -19,6 +19,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Explore:** the best route for any score, why it beats the alternatives, and a decision tree for "if I miss?".
 - **Set-up trainer:** what to score from 171–300 so you leave a good finish.
 - **121 ladder:** finish the target and it goes up by one; a miss drops you back.
+- **Finish duel:** race the computer to check out the same finish, round by round, against your own level or Pro to Beginner.
 
 **Scoring and doubles**
 - **Scoring trainer:** visits at a treble with a one-tap aim switch, average, 100+/140+/180s.
@@ -128,7 +129,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–34) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–35) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

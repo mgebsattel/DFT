@@ -427,6 +427,11 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .feedback.close { border-color: var(--gold); }
 .draft-left { text-align: center; margin: 0.1rem 0 0.4rem; color: var(--cream); font-variant-numeric: tabular-nums; }
 
+/* Phase 35: finish duel. The rows keep their height, so the input doesn't move when the turn changes. */
+.duel-visit { min-height: 3.4rem; }
+.duel-plan { min-height: 4rem; }
+@media (max-width: 480px) { .duel-plan { min-height: 6rem; align-content: center; } }
+
 /* Phase 9: 121 ladder */
 .target .target-label strong, .target strong[aria-label='Target'] { color: var(--cream); font-size: 1.05rem; }
 .ladder-last { text-align: center; margin: 0.6rem 0 0; padding: 0.45rem 0.7rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: 0.92rem; }

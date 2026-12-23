@@ -2,14 +2,15 @@
  * The finish map (phase 16): every finish 2–170 with how often you check it out in one visit, against what a player
  * with your scatter would, plus how well you know its route (quiz).
  *
- * Visits come from one-visit checkout drills at the board, your own X01 visits that start on a finish, and every
- * visit of the 121 ladder.
+ * Visits come from one-visit checkout drills at the board, your own X01 and finish duel visits that start on a finish,
+ * and every visit of the 121 ladder.
  */
 import { canFinish, checkoutSolver, type OutRule, type ThrowModel } from '@dft/core';
 import type { StoredSession } from '../calibration';
 import { checkoutDrill, roundCredit, visitsPerFinish, type CheckoutDrillConfig, type DrillEvent } from '../checkout-drill/checkout-drill';
 import { effectiveEvents, replay } from '../game-mode';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from '../training/one-twenty-one';
+import { finishDuel, type FinishDuelConfig, type FinishDuelEvent } from '../training/finish-duel';
 import { x01, type X01Config, type X01Event } from '../x01/x01';
 
 /** Visits needed before a finish gets a verdict. */
@@ -25,7 +26,7 @@ export interface FinishCell {
   /** A 3-dart finish exists. */
   readonly finishable: boolean;
   /** One-visit attempts at the board, and where they came from. */
-  readonly board: { readonly visits: number; readonly checkouts: number; readonly trainer: number; readonly x01: number; readonly ladder: number };
+  readonly board: { readonly visits: number; readonly checkouts: number; readonly trainer: number; readonly x01: number; readonly ladder: number; readonly duel: number };
   /** P(checkout in one visit) for a player with this scatter; null if there is no finish. */
   readonly expected: number | null;
   readonly verdict: MapVerdict;
@@ -34,7 +35,7 @@ export interface FinishCell {
   readonly quizVerdict: QuizVerdict;
 }
 
-interface Acc { visits: number; checkouts: number; trainer: number; x01: number; ladder: number; quiz: number; credit: number }
+interface Acc { visits: number; checkouts: number; trainer: number; x01: number; ladder: number; duel: number; quiz: number; credit: number }
 
 function verdictOf(visits: number, checkouts: number, p: number | null): MapVerdict {
   if (p === null) return 'no-finish';
@@ -56,10 +57,10 @@ export function finishMap(sessions: readonly StoredSession[], model: ThrowModel,
   const acc = new Map<number, Acc>();
   const at = (n: number) => {
     let a = acc.get(n);
-    if (!a) acc.set(n, (a = { visits: 0, checkouts: 0, trainer: 0, x01: 0, ladder: 0, quiz: 0, credit: 0 }));
+    if (!a) acc.set(n, (a = { visits: 0, checkouts: 0, trainer: 0, x01: 0, ladder: 0, duel: 0, quiz: 0, credit: 0 }));
     return a;
   };
-  const visit = (start: number, checkedOut: boolean, from: 'trainer' | 'x01' | 'ladder') => {
+  const visit = (start: number, checkedOut: boolean, from: 'trainer' | 'x01' | 'ladder' | 'duel') => {
     if (start < 2 || start > 170) return;
     const a = at(start);
     a.visits++;
@@ -82,6 +83,12 @@ export function finishMap(sessions: readonly StoredSession[], model: ThrowModel,
       const seat = s.seat ?? 0;
       for (const v of replay(x01, cfg, s.events as X01Event[]).visits) {
         if (v.player === seat && v.result !== 'open' && canFinish(v.start, 3, outRule)) visit(v.start, v.result === 'checkout', 'x01');
+      }
+    } else if (s.modeId === finishDuel.id) {
+      const cfg = s.config as FinishDuelConfig;
+      if (cfg.outRule !== outRule) continue;
+      for (const v of replay(finishDuel, cfg, s.events as FinishDuelEvent[]).visits) {
+        if (v.player === 0 && canFinish(v.start, 3, outRule)) visit(v.start, v.result === 'checkout', 'duel');
       }
     } else if (s.modeId === oneTwentyOne.id) {
       const cfg = s.config as OneTwentyOneConfig;
@@ -106,7 +113,7 @@ export function finishMap(sessions: readonly StoredSession[], model: ThrowModel,
     const finishable = canFinish(n, 3, outRule);
     const a = acc.get(n);
     const expected = finishable ? solver.pFinish(n, 3) : null;
-    const board = { visits: a?.visits ?? 0, checkouts: a?.checkouts ?? 0, trainer: a?.trainer ?? 0, x01: a?.x01 ?? 0, ladder: a?.ladder ?? 0 };
+    const board = { visits: a?.visits ?? 0, checkouts: a?.checkouts ?? 0, trainer: a?.trainer ?? 0, x01: a?.x01 ?? 0, ladder: a?.ladder ?? 0, duel: a?.duel ?? 0 };
     cells.push({
       score: n, finishable, board, expected,
       verdict: verdictOf(board.visits, board.checkouts, expected),

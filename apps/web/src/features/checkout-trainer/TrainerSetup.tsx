@@ -6,7 +6,7 @@ import { useRepos } from '../../app/repos';
 import { startDrill } from './start';
 
 /** Range presets per number of visits a finish may take (1 visit, 6 darts, 9 darts). */
-const PRESETS: Record<number, [string, number, number][]> = {
+export const PRESETS: Record<number, [string, number, number][]> = {
   1: [['2–40', 2, 40], ['41–60', 41, 60], ['61–100', 61, 100], ['101–130', 101, 130], ['131–170', 131, 170], ['All', 2, 170]],
   2: [['101–170', 101, 170], ['171–230', 171, 230], ['231–300', 231, 300], ['301–350', 301, 350], ['All', 2, 350]],
   3: [['301–400', 301, 400], ['401–450', 401, 450], ['451–501', 451, 501], ['All', 2, 530]],

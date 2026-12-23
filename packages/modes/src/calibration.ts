@@ -12,6 +12,7 @@ import { x01, type X01Config, type X01Event } from './x01/x01';
 import { setupDrill, type SetupDrillConfig, type SetupEvent } from './setup-drill/setup-drill';
 import { aroundTheClock, atcAim, type AroundTheClockConfig, type AroundTheClockEvent } from './training/around-the-clock';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from './training/one-twenty-one';
+import { finishDuel, type FinishDuelConfig, type FinishDuelEvent } from './training/finish-duel';
 import { scoring, type ScoringConfig, type ScoringEvent } from './training/scoring';
 import { bobs27, bobsAim, type Bobs27Config, type Bobs27Event } from './training/bobs-27';
 import { cricket, type CricketConfig, type CricketEvent } from './training/cricket';
@@ -88,6 +89,13 @@ function thrownDartsOf(s: StoredSession): ThrownDart[] {
     for (const e of effectiveEvents(s.events as OneTwentyOneEvent[])) {
       if (e.type === 'dart' && state.current) push(e, () => oneTwentyOne.plan(state)?.[0] ?? null, DARTS_IN_VISIT - state.current!.dartsLeft);
       state = oneTwentyOne.apply(state, e);
+    }
+  } else if (s.modeId === finishDuel.id) {
+    // Your darts only: the computer's are in the same list of events.
+    let state = finishDuel.init(s.config as FinishDuelConfig);
+    for (const e of effectiveEvents(s.events as FinishDuelEvent[])) {
+      if (e.type === 'dart' && !e.bot && state.current?.player === 0) push(e, () => finishDuel.plan(state)?.[0] ?? null, DARTS_IN_VISIT - state.current.dartsLeft);
+      state = finishDuel.apply(state, e);
     }
   } else if (s.modeId === scoring.id) {
     let state = scoring.init(s.config as ScoringConfig);
