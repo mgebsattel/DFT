@@ -5,6 +5,7 @@ import { effectiveEvents } from '../game-mode';
 import { isReadableSession } from '../readable';
 import { setupDrill } from '../setup-drill/setup-drill';
 import { x01, type X01Config } from '../x01/x01';
+import { cricket, type CricketConfig } from './cricket';
 import { finishDuel, type FinishDuelConfig } from './finish-duel';
 import { oneTwentyOne } from './one-twenty-one';
 
@@ -19,13 +20,15 @@ export function withoutStrategy<C extends object>(config: C): Omit<C, keyof Stra
 export interface RematchOptions {
   /** Your strategy as it is now. */
   readonly strategy: Strategy;
+  /** Your scatter as it is now, for modes that need one whatever the strategy. */
+  readonly scatter: Pick<Strategy, 'throwSigma' | 'throwSpec'>;
   readonly seed: number;
   /** The computer at your own level as it is now. */
   readonly even: FinishDuelConfig['opponent'];
 }
 
 /**
- * The same settings again: your strategy as it is now, new random draws, and in X01 and the duel the next player starts
+ * The same settings again: your strategy as it is now, new random draws, and with opponents the next player starts
  * (as between legs and rounds; a random start was drawn when the game began, so it can't be drawn again).
  */
 export function rematchConfig(session: Pick<StoredSession, 'modeId' | 'config'>, o: RematchOptions): unknown {
@@ -41,11 +44,12 @@ export function rematchConfig(session: Pick<StoredSession, 'modeId' | 'config'>,
       const c = config as FinishDuelConfig;
       return { ...mine(), seed: o.seed, firstThrow: c.firstThrow === 0 ? 1 : 0, opponent: c.opponent.name === o.even.name ? o.even : c.opponent };
     }
+    case cricket.id:
     case x01.id: {
-      const c = config as X01Config;
+      const c = config as X01Config | CricketConfig;
       const n = c.players.length;
       return {
-        ...mine(),
+        ...(session.modeId === x01.id ? mine() : { ...withoutStrategy(config), ...o.scatter }),
         ...(c.bots && Object.keys(c.bots).length ? { seed: o.seed } : {}),
         ...(n > 1 ? { firstThrow: ((c.firstThrow ?? 0) + 1) % n } : {}),
       };

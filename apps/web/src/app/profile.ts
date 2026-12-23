@@ -49,6 +49,9 @@ export function optionsFromSettings(s: Settings, outRule: StrategyOptions['outRu
   return { outRule, profile: profileFromSettings(s), ...(s.engine === 'skill' ? { throwModel: adviceModelOf(s) } : {}) };
 }
 
+/** Your scatter for a session that always needs one (simulated darts, Cricket's aim), whichever strategy you use. */
+export const scatterConfig = (s: Settings) => ({ throwSigma: s.throwSigma, ...(s.throwSpec ? { throwSpec: s.throwSpec } : {}) });
+
 /** What a drill config copies from the settings so the session keeps the strategy it was played with. */
 export function strategyConfig(s: Settings) {
   return {

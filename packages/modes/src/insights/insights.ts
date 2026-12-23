@@ -9,6 +9,7 @@ import {
   type OutRule, type Segment, type ThrowSpec,
 } from '@dft/core';
 import { landingsOf, type Landing } from '../analysis/throws';
+import { sessionCurve, type SessionCurve } from '../analysis/curve';
 import { boardFinishStats, yourVisits } from '../analysis/your-visits';
 import { WARM_UP, practiseDuel, practiseFinishes, practiseScoring, practiseSetups, practiseTargets, type Practice } from '../training/practice';
 import { weakestFinishes, weaknessWeights } from '../checkout-drill/stats';
@@ -96,13 +97,6 @@ export interface FinishingInsight {
   readonly bogeyRate: number | null;
 }
 
-export interface WarmupInsight {
-  readonly sessions: number;
-  /** Hit rate (on the target aimed at) over the first 9 darts of a session. */
-  readonly firstRate: number;
-  readonly restRate: number;
-}
-
 export interface MissInsight {
   readonly positioned: number;
   readonly spec: ThrowSpec;
@@ -146,7 +140,8 @@ export interface Insights {
   readonly aimChoices: ChoiceSummary | null;
   readonly legs: LegInsight | null;
   readonly finishing: FinishingInsight;
-  readonly warmup: WarmupInsight | null;
+  /** From the session curve (phase 40), so both pages say the same. */
+  readonly warmup: SessionCurve['warmup'];
   /** Hit rate on the target by dart of the visit (1st, 2nd, 3rd), when each has 15+ darts. */
   readonly byDart: readonly (number | null)[] | null;
   readonly misses: MissInsight | null;
@@ -231,6 +226,9 @@ function underPressure(s: X01State, seat: number): boolean {
   const decidingLeg = (c.legsToWinSet > 1 || c.setsToWin > 1) && s.players.every((p) => p.legs === c.legsToWinSet - 1 && p.sets === c.setsToWin - 1);
   return decidingLeg;
 }
+
+/** The day where you are. Runs in a worker too, which can't be sent the app's function. */
+const localDay = (ts: number) => new Date(ts).toDateString();
 
 export function computeInsights(sessions: readonly InsightSession[], o: InsightOptions): Insights {
   const model = throwModelFor({ throwSigma: o.sigma, throwSpec: o.spec ?? null })!;
@@ -371,14 +369,7 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
   const pressure: PressureInsight | null = multiPlayer && pressureT.visits ? { ...side(pressureT), normal: side(normalT) } : null;
 
   // Warm-up and rhythm.
-  const warm = perSession.filter((p) => p.darts.length >= 18);
-  const warmup: WarmupInsight | null = warm.length >= 2
-    ? {
-      sessions: warm.length,
-      firstRate: mean(warm.flatMap((p) => p.darts.slice(0, 9).map((d) => (onTarget(d) ? 1 : 0)))),
-      restRate: mean(warm.flatMap((p) => p.darts.slice(9).map((d) => (onTarget(d) ? 1 : 0)))),
-    }
-    : null;
+  const { warmup } = sessionCurve(sessions, { model, dayOf: localDay });
   const byIndex = [0, 1, 2].map((i) => all.filter((d) => d.dartInVisit === i));
   const byDart = byIndex.every((ds) => ds.length >= 15) ? byIndex.map((ds) => mean(ds.map((d) => (onTarget(d) ? 1 : 0)))) : null;
 
@@ -487,8 +478,8 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
   if (bogeyRate !== null && lowEnds >= 10 && bogeyRate > 0.1) {
     suggestions.push({ text: 'Avoid bogey leaves', why: `${pct(bogeyRate)} of your visits ending on 170 or less left no finish.`, ...or(practiseSetups(), 'setup-train') });
   }
-  if (warmup && warmup.restRate - warmup.firstRate > 0.08) {
-    suggestions.push({ text: 'Warm up before you count', why: `Your first 9 darts hit ${pct(warmup.firstRate)}, later ${pct(warmup.restRate)}.`, practice: WARM_UP });
+  if (warmup.verdict === 'warms-up') {
+    suggestions.push({ text: 'Warm up before you count', why: `Your first 9 darts hit ${Math.round(warmup.gain! * 100)} points less than darts 10–30, against prediction.`, practice: WARM_UP });
   }
   if (misses && Math.abs(misses.spec.by) >= 3) {
     suggestions.push({ text: `You land ${Math.abs(misses.spec.by).toFixed(0)} mm ${misses.spec.by < 0 ? 'low' : 'high'} on average`, why: 'A steady offset is easier to fix than scatter: adjust your aim point or release.', route: 'strategy' });

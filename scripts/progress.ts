@@ -60,6 +60,7 @@ const PHASES: Record<number, string> = {
   37: 'Every analysis leads to practice',
   38: 'One plan panel in every finishing mode',
   39: 'Quicker restarts',
+  40: 'Cricket: aim, computer, profiles, bests',
 };
 
 const root = join(import.meta.dirname, '..');

@@ -30,7 +30,12 @@ function scoreText(r: Row): string {
   if (r.modeId === 'scoring') return s.average == null ? '–' : `Ø ${(s.average as number).toFixed(1)}`;
   if (r.modeId === '121') return s.highest == null ? `0/${s.rounds}` : `up to ${String(s.highest)}`;
   if (r.modeId === 'finish-duel') return Array.isArray(s.score) ? s.score.join('–') : '–';
-  if (r.modeId === 'cricket') return s.marksPerRound == null ? '–' : `${(s.marksPerRound as number).toFixed(1)} MPR`;
+  if (r.modeId === 'cricket') {
+    const seat = r.seat ?? 0;
+    // Sessions from before phase 40 only have the first player's.
+    const marks = Array.isArray(s.perRound) ? (s.perRound[seat] as number | null) : seat === 0 ? (s.marksPerRound as number | null) : null;
+    return marks == null ? '–' : `${marks.toFixed(2)} MPR`;
+  }
   const aims = s.aims as { best: number; decisions: number } | undefined;
   if (r.modeId === 'checkout-drill' && (r.config as { style?: string }).style === 'sim' && aims) return `${aims.best}/${aims.decisions} best aims`;
   return `${s.successes}/${s.rounds}`;

@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-23)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§54.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§55.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 549 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–39 done, phase 5 is
+- **Checks:** 581 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–40 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -107,11 +107,14 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 37 | Practice from every analysis page, Insights suggestion and finished session, through one start (§52) |
 | 38 | One plan panel (route, Why?, If I miss?, aim) in X01, 121, the duel and both trainers (§53) |
 | 39 | Rematch with one tap, set-up pages that remember, resume from Home and Play (§54) |
+| 40 | Cricket: suggested aim, computer opponent, linked profiles, bests; saved out rule on the 121 and duel pages; Insights' warm-up from the Session curve (§55) |
 
 ### Notes on recent work
 
 - **Practice (phase 37):** offer practice with `PracticeButton` / `PracticeCard` and the makers in `training/practice.ts`; start it only through `startPractice`. A new mode adds its case to `nextPractice`. On `.aim-page` put new content inside a card: loose elements break the wide layout's columns.
 - **Your visits and aims (phase 36):** analyses read visits from `yourVisits` (`analysis/your-visits.ts`), not from their own replays; a new mode adds its case there. Screens that suggest an aim use `useOwnAim` with `PlanPanel` (phase 38), and get the plan from `planFor`: its first aim is stored with each dart, so don't change what it returns lightly.
+- **Cricket's aim (phase 40):** the weights in `cricket-aim.ts` were tuned by simulated games. After a change, compare it with the old version over 2,000 games at 7, 17 and 28 mm, and look at positions near the end: a win rate alone hid that it scored on 18 instead of going for the winning bull.
+- **A game with several players (phase 40)** uses `useLineUp` on its set-up page and stores results per seat in its summary.
 - **Set-ups and rematches (phase 39):** a new mode's set-up page goes in `LastSetup` (store the choices, not the config), its end screen uses `Again`, and it is added to `GAMES` in `app/practice.ts` and, if its config holds a strategy, a seed or a starter, to `rematchConfig`.
 - **Computer darts (phase 35):** events with `bot: true`. Any new analysis must skip them. Code shared by X01 and the duel is in `features/games/computer.ts`.
 - **Phase 34:** a play screen that doesn't use `PlayArea` needs `<KeepAwake />`. The user still has to confirm on the iPad that the screen stays on (installed app: iPadOS 18.4 or newer).
@@ -188,9 +191,9 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 1. ~~Every analysis leads to practice~~ (built as phase 37).
 2. ~~The same plan panel in every finishing mode~~ (built as phase 38).
 3. ~~Rematch, remembered set-ups, resume~~ (built as phase 39).
-4. Cricket: aim, computer opponent, linked profiles, bests.
+4. ~~Cricket: aim, computer opponent, linked profiles, bests~~ (built as phase 40, with the out rule on the 121 and duel pages and the warm-up advice in Insights).
 
-Smaller: the 121 and duel set-up pages ignore the saved out rule; Insights' warm-up advice compares raw hit rates and can disagree with the Session curve.
+The proposed list is done; what comes next is the user's choice.
 
 ### Other ideas (not agreed yet)
 

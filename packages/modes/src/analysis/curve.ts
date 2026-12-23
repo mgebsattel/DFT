@@ -155,3 +155,15 @@ export function sessionCurve(sessions: readonly DatedSession[], o: CurveOptions)
     secondsPerDart,
   };
 }
+
+/** What the warm-up verdict means, in the same words on the Session curve and in Insights (phase 40). */
+export function warmupText(w: SessionCurve['warmup']): string {
+  const g = w.gain;
+  switch (w.verdict) {
+    case 'warms-up': return `Your first 9 darts hit ${Math.abs(Math.round(g! * 100))} points less than darts 10–30, against prediction. Warm up before the darts that count: a round of Around the Clock does it.`;
+    case 'ready': return g !== null && g < 0
+      ? 'You start sharp: your first 9 darts hit at least as well as the next ones.'
+      : 'You are ready from the first dart: the difference to darts 10–30 could be chance.';
+    case 'few': return `Needs ${CURVE_MIN_DARTS} aimed darts among the first 9 of your sittings and ${CURVE_MIN_DARTS} among darts 10–30 to judge.`;
+  }
+}

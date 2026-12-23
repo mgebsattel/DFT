@@ -160,10 +160,9 @@ describe('Phase 7 – profiles and insights', () => {
       ['S5', 'S5', 'S5'], ['S5', 'S5', 'S5'], ['S5', 'S5', 'S5'],
       ['T20', 'S20', 'S20'], ['T20', 'S20', 'S20'], ['T20', 'S20', 'S20'], ['T20', 'S20', 'S20'], ['T20', 'S20', 'S20'],
     ], { startScore: 1001 }, i));
-    const w = computeInsights(warmup, { sigma: 17 }).warmup!;
-    expect(w.sessions).toBe(3);
-    expect(w.firstRate).toBe(0);
-    expect(w.restRate).toBeCloseTo(1 / 3, 2);
+    const w = computeInsights(warmup, { sigma: 17 }).warmup;
+    // Judged like the Session curve since phase 40: 27 darts at the start are too few to say.
+    expect(w.verdict).toBe('few');
     // Pressure: your visit when the opponent is on a finish.
     const duel = x01Session('d', [['S1', 'S1', 'S1'], ['S1', 'S1', 'S1'], ['T20', 'T20', 'S18'], ['T20', 'T20', 'T20'], ['S20', 'D20']],
       { players: ['You', 'Opp'], startScore: 201 });

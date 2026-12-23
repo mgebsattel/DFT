@@ -5,7 +5,7 @@
  * by replay. Players who ignore the plan make this noisier.
  */
 import { cachedForSession } from './session-cache';
-import { fitScatter, fitThrowModel, parseSegment, type AimedDart, type ThrowSpec } from '@dft/core';
+import { BULL, S, SKILL_LEVELS, T, fitScatter, fitThrowModel, gaussianModel, parseSegment, type AimedDart, type ThrowSpec } from '@dft/core';
 import { checkoutDrill, type CheckoutDrillConfig, type DrillEvent } from './checkout-drill/checkout-drill';
 import { effectiveEvents } from './game-mode';
 import { x01, type X01Config, type X01Event } from './x01/x01';
@@ -15,7 +15,7 @@ import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from '.
 import { finishDuel, type FinishDuelConfig, type FinishDuelEvent } from './training/finish-duel';
 import { scoring, type ScoringConfig, type ScoringEvent } from './training/scoring';
 import { bobs27, bobsAim, type Bobs27Config, type Bobs27Event } from './training/bobs-27';
-import { cricket, type CricketConfig, type CricketEvent } from './training/cricket';
+import { cricket, cricketMarks, type CricketConfig, type CricketEvent } from './training/cricket';
 
 export interface StoredSession {
   readonly modeId: string;
@@ -42,12 +42,31 @@ export interface ThrownDart {
 
 /**
  * Your darts in one session, in order, in every mode. The aim is the one stored with the dart (phase 8) or, for
- * older sessions, the plan shown at that moment. Cricket has no known aim (you choose your number).
+ * older sessions, the plan shown at that moment. In Cricket the number is your choice, so only a stored aim counts
+ * (phase 40), and a suggestion the dart can't have been meant for doesn't: you went for another number and didn't say so.
  */
 const DARTS_IN_VISIT = 3;
 
 export function thrownDarts(s: StoredSession): readonly ThrownDart[] {
   return cachedForSession(s, 'darts', () => thrownDartsOf(s));
+}
+
+/** A hit on another Cricket number this many times likelier as that number's own dart was meant for it. */
+const MEANT_FOR_IT = 50;
+
+/**
+ * Was a Cricket dart meant for the suggestion? Not if it is on another number you could have gone for (S20 while the hint
+ * said T18) and hardly ever gets there from the suggestion, nor if it can't get there at all. Misses on the numbers in
+ * between count: without them your scatter would look better than it is. Judged at club scatter or yours, the wider one.
+ */
+function meantFor(c: CricketConfig, aim: string, hit: string): boolean {
+  const a = parseSegment(aim), h = parseSegment(hit);
+  if (!a || !h) return false;
+  const model = gaussianModel(Math.max(SKILL_LEVELS.club.sigma, c.throwSpec ? Math.max(c.throwSpec.sx, c.throwSpec.sy) : c.throwSigma ?? 0));
+  const n = cricketMarks(h).number;
+  if (n === null || n === cricketMarks(a).number) return gaussianModel(1.5 * model.sigma).p(a, h) > 0;
+  const own = Math.max(...(n === 25 ? [BULL] : [T(n), S(n)]).map((x) => model.p(x, h)));
+  return model.p(a, h) * MEANT_FOR_IT >= own;
 }
 
 function thrownDartsOf(s: StoredSession): ThrownDart[] {
@@ -120,9 +139,13 @@ function thrownDartsOf(s: StoredSession): ThrownDart[] {
       state = bobs27.apply(state, e);
     }
   } else if (s.modeId === cricket.id) {
-    let state = cricket.init(s.config as CricketConfig);
+    const cfg = s.config as CricketConfig;
+    let state = cricket.init(cfg);
     for (const e of effectiveEvents(s.events as CricketEvent[])) {
-      if (e.type === 'dart' && state.winner === null && state.current === (s.seat ?? 0)) push(e, () => null, state.visitDarts.length);
+      if (e.type === 'dart' && state.winner === null && state.current === (s.seat ?? 0)) {
+        const { aim, ...dart } = e;
+        push(aim && (e.ownAim || meantFor(cfg, aim, e.hit)) ? { ...dart, aim } : dart, () => null, state.visitDarts.length);
+      }
       state = cricket.apply(state, e);
     }
   }

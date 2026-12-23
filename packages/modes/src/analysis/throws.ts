@@ -4,7 +4,7 @@
  * Board frame: x to the right, y up, in mm from the bull. Per dart the offset from the aim point is also split
  * into "across the ring" (towards / away from the bull: decides treble or single, double or outside) and
  * "along the ring" (clockwise positive: decides a neighbouring number). Big singles have no exact aim point,
- * and darts without a known aim (cricket) only count for the heat map.
+ * and darts without a known aim (Cricket without hints) only count for the heat map.
  */
 import { aimPoint, label, parseSegment, segmentAt } from '@dft/core';
 import { thrownDarts, type StoredSession } from '../calibration';

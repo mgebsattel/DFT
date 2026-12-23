@@ -64,7 +64,7 @@ export function ThrowReport({ landings }: { landings: readonly Landing[] }) {
         </Dartboard>
       </div>
       <p className="muted small">
-        {shown.length} darts tapped on the board{a.aimed < shown.length ? `, ${a.aimed} with an exact aim point (big singles and cricket only show on the board)` : ''}.
+        {shown.length} darts tapped on the board{a.aimed < shown.length ? `, ${a.aimed} with an exact aim point (big singles and darts without a known aim only show on the board)` : ''}.
         {aim && ' Cross: aim point · line: your average offset · circle: your grouping.'}
       </p>
       {a.aimed >= 3 ? (

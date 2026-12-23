@@ -8,6 +8,7 @@ import { useOwnAim } from '../../components/AimRow';
 import { PlanPanel } from '../../components/PlanPanel';
 import { DartInput } from '../../components/DartInput';
 import { NewBests } from '../../components/NewBests';
+import { OutRuleNote } from '../../components/OutRuleNote';
 import { LastSetup } from '../../app/lastSetup';
 import { Again } from '../../components/Again';
 import { PlayArea } from '../../components/PlayArea';
@@ -47,12 +48,12 @@ function FinishDuelForm({ last, save }: { last: typeof CHOICES; save(c: typeof C
   const set = (p: Partial<FinishDuelConfig>) => setCfg((c) => ({ ...c, ...p }));
   const error = !(cfg.min >= 2 && cfg.max <= 170) ? 'Finishes: 2 to 170.'
     : cfg.min > cfg.max ? 'The lowest finish is above the highest.'
-    : !duelFinishes(cfg).length ? 'No finishes in this range.' : null;
+    : !duelFinishes({ ...cfg, outRule: settings?.outRule ?? cfg.outRule }).length ? 'No finishes in this range.' : null;
   async function start() {
     await save({ ...range(cfg), opponent, first });
     const s = await repos.settings.load();
     await startGame(repos, finishDuel, {
-      ...cfg, ...strategyConfig(s), opponent: opponentFor(opponent, s), seed: Math.floor(Math.random() * 2 ** 31),
+      ...cfg, outRule: s.outRule, ...strategyConfig(s), opponent: opponentFor(opponent, s), seed: Math.floor(Math.random() * 2 ** 31),
       // Random is drawn now and stored, so a replay starts with the same player.
       firstThrow: (first === 'random' ? Math.floor(Math.random() * 2) : Number(first)) as DuelPlayer,
     });
@@ -79,6 +80,7 @@ function FinishDuelForm({ last, save }: { last: typeof CHOICES; save(c: typeof C
             <Stepper label="Highest finish" min={2} max={170} value={cfg.max} onChange={(v) => set({ max: v ?? NaN })} invalid={!!error} />
           </div>
         </div>
+        {settings && <OutRuleNote rule={settings.outRule} />}
       </fieldset>
       <fieldset>
         <legend>Duel</legend>

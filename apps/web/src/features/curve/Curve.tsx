@@ -1,6 +1,6 @@
 import { PracticeCard } from '../../components/Practice';
 import { useMemo, useState } from 'react';
-import { CURVE_MIN_DARTS, SITTING_GAP_MIN, addDays, sessionCurve, type SessionCurve } from '@dft/modes';
+import { CURVE_MIN_DARTS, SITTING_GAP_MIN, addDays, sessionCurve, warmupText, type SessionCurve } from '@dft/modes';
 import { useSettings } from '../../app/profile';
 import { modelOf, today } from '../../app/plan';
 import { dayOf, useSessions } from '../../app/progress';
@@ -37,7 +37,7 @@ export function Curve() {
           <CurveTable c={c} />
           <section className="card" aria-label="What it means">
             <h2>Warm-up</h2>
-            <p className={`small fade-verdict ${c.warmup.verdict === 'warms-up' ? 'fades' : ''}`}>{warmupText(c)}</p>
+            <p className={`small fade-verdict ${c.warmup.verdict === 'warms-up' ? 'fades' : ''}`}>{warmupText(c.warmup)}</p>
             <h2>Session length</h2>
             <p className={`small fade-verdict ${c.tiredness.verdict === 'tires' ? 'fades' : c.tiredness.verdict === 'holds' ? 'improves' : ''}`}>{lengthText(c)}</p>
           </section>
@@ -83,17 +83,6 @@ function CurveTable({ c }: { c: SessionCurve }) {
 
 function minutes(c: SessionCurve, darts: number): string {
   return c.secondsPerDart === null ? '' : ` (about ${Math.max(1, Math.round((darts * c.secondsPerDart) / 60))} minutes)`;
-}
-
-function warmupText(c: SessionCurve): string {
-  const g = c.warmup.gain;
-  switch (c.warmup.verdict) {
-    case 'warms-up': return `Your first 9 darts hit ${points(g!)} less than darts 10–30, against prediction. Warm up before the darts that count: a round of Around the Clock does it.`;
-    case 'ready': return g !== null && g < 0
-      ? 'You start sharp: your first 9 darts hit at least as well as the next ones.'
-      : 'You are ready from the first dart: the difference to darts 10–30 could be chance.';
-    case 'few': return `Needs ${CURVE_MIN_DARTS} aimed darts among the first 9 of your sittings and ${CURVE_MIN_DARTS} among darts 10–30 to judge.`;
-  }
 }
 
 function lengthText(c: SessionCurve): string {

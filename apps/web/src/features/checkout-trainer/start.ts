@@ -2,7 +2,7 @@ import { finishPool } from '@dft/core';
 import { checkoutDrill, finishStats, weaknessWeights, withoutStrategy, type CheckoutDrillConfig } from '@dft/modes';
 import { newSessionId, type Repositories } from '@dft/storage';
 import { navigate } from '../../app/router';
-import { strategyConfig } from '../../app/profile';
+import { scatterConfig, strategyConfig } from '../../app/profile';
 import { drillSessions, loadBoardFinishes } from '../stats/load';
 
 /**
@@ -26,7 +26,7 @@ export async function startDrill(repos: Repositories, config: Omit<CheckoutDrill
     seed: Math.floor(Math.random() * 2 ** 31),
     ...strategyConfig(s),
     // Simulated (phase 20): always your scatter, which throws the darts and ranks the aims.
-    ...(config.style === 'sim' ? { throwSigma: s.throwSigma, ...(s.throwSpec ? { throwSpec: s.throwSpec } : {}) } : {}),
+    ...(config.style === 'sim' ? scatterConfig(s) : {}),
   };
   const state = checkoutDrill.init(full);
   const now = Date.now();

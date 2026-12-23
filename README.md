@@ -25,7 +25,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Scoring trainer:** visits at a treble with a one-tap aim switch, average, 100+/140+/180s.
   It also shows where to aim for your scatter (e.g. T19 beats T20 from about 17 mm).
 - **Doubles report:** your hit rate on every double from every mode, compared with what your scatter predicts, and where the misses go.
-- **Training games:** Around the Clock (normal, jump by ring, jump by value, bulls to finish), Bob's 27, Cricket.
+- **Training games:** Around the Clock (normal, jump by ring, jump by value, bulls to finish), Bob's 27, Cricket (with a suggested aim and a computer opponent).
 
 **Games**
 - **X01:** 301/501/…, legs and sets, in/out rules, against other profiles or the computer, with optional hints.

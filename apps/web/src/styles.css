@@ -292,6 +292,16 @@ table.compare { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 table.cricket { width: 100%; border-collapse: collapse; text-align: center; }
 table.cricket th, table.cricket td { padding: 6px; border-bottom: 1px solid #2a3a32; font-size: 1.1rem; }
 table.cricket th.on { color: #8fd3a8; }
+/* Phase 40: fixed heights, so the pad stays put; on a phone low enough rows to have 15 to 20 on screen. */
+.cricket-visit { min-height: 2.6rem; margin-top: 0.6rem; }
+.cricket-hint { min-height: 5.8rem; justify-content: center; }
+@media (max-width: 480px) {
+  table.cricket th, table.cricket td { padding: 1px 6px; font-size: 1rem; }
+  .cricket-visit { min-height: 2.3rem; padding-block: 0.25rem; margin-block: 0.5rem; }
+  .cricket-hint.aim-panel.compact { min-height: 3.4rem; padding-block: 0.3rem; margin-bottom: 0.5rem; }
+  .cricket-hint.aim-panel .aim-row { padding: 0; }
+  .cricket-why { display: none; }
+}
 .dashboard { margin-bottom: 16px; }
 
 /* Phase 6: dartboard input */

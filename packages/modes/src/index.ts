@@ -12,6 +12,7 @@ export * from './x01/timeline';
 export * from './training/around-the-clock';
 export * from './training/bobs-27';
 export * from './training/cricket';
+export * from './training/cricket-aim';
 export * from './training/one-twenty-one';
 export * from './training/finish-duel';
 export * from './x01/bot';

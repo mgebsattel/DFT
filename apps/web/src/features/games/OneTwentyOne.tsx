@@ -10,11 +10,12 @@ import { SessionThrows } from '../../components/ThrowReport';
 import { Stepper } from '../../components/Stepper';
 import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
-import { strategyConfig } from '../../app/profile';
+import { strategyConfig, useSettings } from '../../app/profile';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { strategyOptions } from '@dft/modes';
 import { NewBests } from '../../components/NewBests';
 import { startGame, useGame } from './session';
+import { OutRuleNote } from '../../components/OutRuleNote';
 import { LastSetup } from '../../app/lastSetup';
 import { Again } from '../../components/Again';
 import { PlayArea } from '../../components/PlayArea';
@@ -31,6 +32,7 @@ export const OneTwentyOneSetup = () => (
 
 function OneTwentyOneForm({ last, save }: { last: Choices; save(c: Choices): Promise<void> }) {
   const repos = useRepos();
+  const [settings] = useSettings();
   const [cfg, setCfg] = useState<OneTwentyOneConfig>({ ...oneTwentyOne.defaultConfig, ...last, ...(ON_MISS.some(([k]) => k === last.onMiss) ? {} : { onMiss: oneTwentyOne.defaultConfig.onMiss }) });
   const set = (p: Partial<OneTwentyOneConfig>) => setCfg((c) => ({ ...c, ...p }));
   const max = MAX_START[cfg.visits];
@@ -39,7 +41,7 @@ function OneTwentyOneForm({ last, save }: { last: Choices; save(c: Choices): Pro
   async function start() {
     await save(choices(cfg));
     const s = await repos.settings.load();
-    await startGame(repos, oneTwentyOne, { ...cfg, ...strategyConfig(s) });
+    await startGame(repos, oneTwentyOne, { ...cfg, outRule: s.outRule, ...strategyConfig(s) });
   }
   return (
     <div className="page setup">
@@ -63,6 +65,7 @@ function OneTwentyOneForm({ last, save }: { last: Choices; save(c: Choices): Pro
           <Segmented value={cfg.onMiss} options={ON_MISS} onChange={(v) => set({ onMiss: v as OneTwentyOneConfig['onMiss'] })} />
         </div>
         <RoundsField value={cfg.rounds} onChange={(rounds) => set({ rounds })} label="Targets" />
+        {settings && <OutRuleNote rule={settings.outRule} />}
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary big" disabled={!!error} onClick={() => void start()}>Start</button>

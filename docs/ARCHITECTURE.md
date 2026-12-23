@@ -309,6 +309,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **37 – Every analysis leads to practice** ✅ | Insights suggestions, Your doubles, Explore, Where to aim, Your board, Trends, Compare, Visits, Your legs, Session curve and finished sessions start matching practice with one tap |
 | **38 – One plan panel in every finishing mode** ✅ | X01, 121, the finish duel and both trainers at the board share one panel: route or set-up, "Why?", "If I miss?" and the aim; X01's "Why?" opens in the game |
 | **39 – Quicker restarts** ✅ | "Play again", "Rematch" and "Train again" start at once; set-up pages open the way you left them; unfinished sessions can be resumed from Home and Play |
+| **40 – Cricket** ✅ | A suggested aim, a computer opponent, linked profiles, bests and rematch for Cricket; the saved out rule on the 121 and duel pages; one warm-up verdict |
 
 ## 13. Key design decisions (summary)
 
@@ -552,7 +553,8 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Aim stored per dart:** dart events carry `aim?`: the plan or hint shown, the Around the Clock target
   (`atcAim`), the Bob's 27 double (`bobsAim`). A stored aim wins over replaying the plan, so the analysis no
   longer depends on strategy settings. Older sessions still get the aim by replay. Cricket darts have no aim
-  (you pick your number): they show on the board but are left out of distance, drift and calibration.
+  (you pick your number): they show on the board but are left out of distance, drift and calibration. Since phase 40
+  they have one when the game suggests an aim (§55).
 - **Bob's 27 dart by dart:** a `dart` event next to the old `round` (hit count) event; three darts make a
   round, counting hits on the round's double (the bull round: the 50 only). A hit count can't be mixed into a
   round started dart by dart. Old sessions replay unchanged.
@@ -1208,9 +1210,28 @@ questions: `docs/PHASE-8-PLAN.md`.
 
 - **The same again** (`packages/modes/src/training/again.ts`, `rematchConfig`; app: `startRematch`, `components/Again.tsx`). Every end screen starts the same settings with one tap: "Rematch" with an opponent, else "Play again", "Train again" in the trainers. "New set-up" next to it opens the set-up page.
   - A stored config holds what was worked out at the start, so that part is made anew: your strategy as it is now (`withoutStrategy` first, because `strategyConfig` leaves out what is switched off), the seed, the weights of "Weakest first", and the duel's computer at your level. A drill of only some finishes (chosen ones, or the plan's weakest) keeps its weights: it has zeros, "Weakest first" never does.
-  - In X01 and the duel the next player starts, as between legs and rounds. A random start was drawn when the game began and can't be drawn again. Cricket always starts with the first player.
+  - In X01 and the duel the next player starts, as between legs and rounds. A random start was drawn when the game began and can't be drawn again. Cricket always started with the first player; since phase 40 it takes turns too.
 - **Set-up pages remember** (`apps/web/src/app/lastSetup.tsx`, `settings.lastSetups`, per profile and mode): the choices on the page when you pressed Start, never the session's config. So "Random" and "Your level" stay that, and scoring keeps following your best aim until you pick another. Practice and rematches don't change them. The form shows once they are loaded; values that don't fit are replaced by the default. The checkout trainer keeps `lastDrillConfig`.
 - **Resume** (`openSessions`, `components/Unfinished.tsx`): unfinished sessions with a dart of yours, played in the last 7 days, the last one first; one on Home, up to three on Play. "Hide" only stores a time (`unfinishedHiddenAt`): nothing is deleted, and a hidden session comes back once you play it again.
 - **One place** for a session's name and page: `apps/web/src/app/describe.ts` (`describeSession`, `sessionPath`, `modePath`).
 - **Checked in the browser:** at 390 px Home, Play, the end of a checkout drill and of a duel, a duel rematch (the computer started) and X01's remembered set-up; at 1024×690 Home and Play. Not checked: a real iPad or phone.
 - **Specs.** `tests/roadmap/phase-39-again.test.ts` and `apps/web/test/phase-39-ui.test.tsx`.
+
+## 55. Phase 40 status (2026-12-23)
+
+**Cricket catches up with the other games**, plus two leftovers: the out rule on the 121 and duel pages, and the warm-up advice in Insights.
+
+- **What to aim at** (`packages/modes/src/training/cricket-aim.ts`, `cricketAim`). Each aim (treble and single of 20–15, bull) is worth what it does on average over your scatter: marks that close, points while you lead by less than 40, and most of all a dart that wins the game. Points beyond that lead count nothing, or it would score for ever and never close.
+  - The weights (`CRICKET_WEIGHTS`) come from strategies playing each other at pro, club and beginner scatter: 500 to 1,000 games per variant, 2,000 for the winning dart and the final comparison. Against "the highest open number first" it wins about 60%. Extra worth for shutting a number the opponent scores on lost games, so there is none. It is a rule of thumb for the next dart, not a solved game like the leg engine.
+  - The hint can be switched off on the set-up page. Games from before have no `hints` and stay without one.
+- **Your aim** is stored through `useOwnAim`, as everywhere. Without hints no aim is stored, and none is filled in on replay: in Cricket the number is your choice. A dart on another Cricket number that hardly ever gets there from the suggestion (S20 while it said T18, and you didn't say so) keeps no aim for the analysis; the stored event isn't changed (`meantFor` in `calibration.ts`). Misses on the numbers in between count. Simulated players who always follow the hint are measured right at 7, 17 and 28 mm; a beginner still set to club level comes out at 26.5 instead of 28 until the first measurement.
+- **The computer** uses the same function with its own scatter. Its darts depend on the seed, the seat and how many it has thrown, so undo can't re-roll them; undo goes back to your last dart. The visit before the current one stays on screen (`lastVisit`).
+- **Who plays** is one piece for X01 and Cricket: `features/games/LineUp.tsx` (`useLineUp`): names, linked profiles, computer, who throws first. The end of a game moved to `Done.tsx`, Cricket's pages to `Cricket.tsx`.
+- **Every seat counts:** summaries hold marks per round for each player (`perRound`); the end screen and History use the viewing profile's seat. Marks per round are now 3 × marks / darts, so a visit won with its first dart isn't counted as a full one.
+- **Bests:** alone the fewest darts, against others marks per round. The two are never compared.
+- **Rematch:** new darts for the computer, the next player starts, your scatter as it is now (`scatterConfig`). This replaces "Cricket always starts with the first player" (§54).
+- **Out rule:** the 121 and duel pages play the rule of the last checkout drill you started (`settings.outRule`, stored on Start) and say which one it is (`components/OutRuleNote.tsx`). The duel's range check uses it too.
+- **Warm-up:** Insights takes its verdict and its words from the Session curve (`sessionCurve`, `warmupText`). Before, it compared raw hit rates after two sessions and could disagree. The spec in `phase-7-profiles.test.ts` expected that and was changed.
+- **On a phone** the marks table has lower rows, so the pad's 15–20 are on screen without scrolling, and the hint keeps one line, so the pad doesn't move between darts.
+- **Checked in the browser:** at 390×844 a whole game against the computer (hint, own aim, undo, Resume, end, rematch) and the duel page; at 1024×690 the game page. The linked game, bests, the 121 page and Insights are covered by tests only. Not checked: a real phone or iPad.
+- **Specs.** `tests/roadmap/phase-40-cricket.test.ts` and `apps/web/test/phase-40-ui.test.tsx`.

@@ -1,11 +1,11 @@
 /** Phase 39 – quicker restarts: a rematch from a stored session, and which sessions can be resumed. */
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_DRILL_CONFIG, DEFAULT_SETUP_CONFIG, DEFAULT_X01_CONFIG, aroundTheClock, cricket, finishDuel, oneTwentyOne, openSessions, rematchConfig, scoring, x01,
+  DEFAULT_DRILL_CONFIG, DEFAULT_SETUP_CONFIG, DEFAULT_X01_CONFIG, aroundTheClock, finishDuel, oneTwentyOne, openSessions, rematchConfig, scoring, x01,
 } from '@dft/modes';
 
 const old = { favouriteDoubles: [16], weights: { doubles: 3 }, throwSigma: 40, throwSpec: { sx: 40, sy: 30, bx: 1, by: 2 }, doubleRatios: { 16: 2 } };
-const now = { strategy: { favouriteDoubles: [20] }, seed: 99, even: { name: 'Even', sigma: 12 } };
+const now = { strategy: { favouriteDoubles: [20] }, scatter: { throwSigma: 12 }, seed: 99, even: { name: 'Even', sigma: 12 } };
 const again = (modeId: string, config: unknown) => rematchConfig({ modeId, config }, now) as Record<string, unknown>;
 
 describe('Phase 39 – rematch', () => {
@@ -49,7 +49,7 @@ describe('Phase 39 – rematch', () => {
   it.each([
     [aroundTheClock.id, { ...aroundTheClock.defaultConfig, targets: [16, 8] }],
     [scoring.id, { ...scoring.defaultConfig, aim: 'T18' }],
-    [cricket.id, { players: ['You', 'Sam'] }],
+    // Cricket changes who starts since phase 40, see there.
   ])('%s: exactly the same settings', (mode, config) => expect(again(mode, config)).toEqual(config));
 });
 

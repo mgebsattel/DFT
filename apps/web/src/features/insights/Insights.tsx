@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Insights as InsightsData, LegShape, PressureSide } from '@dft/modes';
+import { warmupText, type Insights as InsightsData, type LegShape, type PressureSide } from '@dft/modes';
 import { insightSessions, runInsights } from './run';
 import { PracticeButton } from '../../components/Practice';
 import { ThrowReport } from '../../components/ThrowReport';
@@ -140,7 +140,7 @@ function Body({ d }: { d: InsightsData }) {
           </>
         ) : <p className="muted">Use the dartboard input (Board) for 30+ darts to see the shape of your scatter and where you miss.</p>}
         {d.byDart && <p className="muted small">Hit rate by dart of the visit: {d.byDart.map(pct).join(' · ')}</p>}
-        {d.warmup && <p className="muted small">First 9 darts of a session: {pct(d.warmup.firstRate)} on target, afterwards {pct(d.warmup.restRate)} ({d.warmup.sessions} sessions).</p>}
+        {d.warmup.verdict !== 'few' && <p className="muted small">{warmupText(d.warmup)} <a href="#/curve">Session curve</a></p>}
       </section>
 
       <section aria-label="Pressure" className="card">

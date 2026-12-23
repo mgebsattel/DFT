@@ -7,7 +7,7 @@ import { newSessionId, type Repositories } from '@dft/storage';
 import { startDrill, withWeights } from '../features/checkout-trainer/start';
 import { evenOpponent } from '../features/games/computer';
 import { startGame } from '../features/games/session';
-import { strategyConfig } from './profile';
+import { scatterConfig, strategyConfig } from './profile';
 import { navigate } from './router';
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -42,7 +42,7 @@ const GAMES = new Map([x01, oneTwentyOne, finishDuel, scoring, aroundTheClock, b
 /** The same settings again (see `rematchConfig`), opened at once. What the set-up pages remember doesn't change. */
 export async function startRematch(repos: Repositories, session: { readonly modeId: string; readonly config: unknown }): Promise<string> {
   const s = await repos.settings.load();
-  const config = rematchConfig(session, { strategy: strategyConfig(s), seed: newSeed(), even: evenOpponent(s) });
+  const config = rematchConfig(session, { strategy: strategyConfig(s), scatter: scatterConfig(s), seed: newSeed(), even: evenOpponent(s) });
   if (session.modeId === 'checkout-drill') {
     const drill = config as CheckoutDrillConfig;
     // A drill of only some finishes (you chose them, or the plan took your weakest) has no weight for the others: keep it so.

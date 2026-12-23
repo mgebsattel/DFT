@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { newBests, type DatedSession } from '@dft/modes';
 import { useSessions } from '../app/progress';
 
-export const fmtBest = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+/** Small values (marks per round) with two decimals, so a new best doesn't read "2.3 (was 2.3)". */
+export const fmtBest = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(v < 10 ? 2 : 1));
 
 /** "New best" on a summary, when this session beats every earlier one of its kind (phase 13). */
 export function NewBests({ session }: { session: DatedSession }) {

@@ -1,5 +1,5 @@
 /** What a stored session is called, and the page it opens on. */
-import { MODE_REGISTRY, type CheckoutDrillConfig, type FinishDuelConfig, type SetupDrillConfig, type X01Config } from '@dft/modes';
+import { MODE_REGISTRY, type CheckoutDrillConfig, type CricketConfig, type FinishDuelConfig, type SetupDrillConfig, type X01Config } from '@dft/modes';
 import { describeConfig } from '../features/checkout-trainer/describe';
 import { describeSetupConfig } from '../features/setup-trainer/describe';
 
@@ -11,6 +11,10 @@ export function describeSession(r: { readonly modeId: string; readonly config: u
     case 'x01': {
       const c = r.config as X01Config;
       return `X01 ${c.startScore} · ${c.players.join(' v ')}`;
+    }
+    case 'cricket': {
+      const { players } = r.config as CricketConfig;
+      return players.length > 1 ? `Cricket · ${players.join(' v ')}` : 'Cricket';
     }
     case 'finish-duel': {
       const c = r.config as FinishDuelConfig;
