@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ALL_TARGETS, CLOCKWISE, RADII, aimPoint, checkoutAimMap, checkoutSolver, label, pointAt, pointsAimMap, segmentAt,
+  ALL_TARGETS, CLOCKWISE, RADII, aimPoint, bestScoringAims, checkoutAimMap, checkoutSolver, label, pointAt, pointsAimMap, segmentAt,
   type AimMap as Map2D, type Segment,
 } from '@dft/core';
+import { practiseFinishes, practiseScoring } from '@dft/modes';
+import { PracticeButton } from '../../components/Practice';
 import { useSettings } from '../../app/profile';
 import { modelOf } from '../../app/plan';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
@@ -36,6 +38,8 @@ export function AimMap() {
   // The usual named aim to compare with: T20 for points, the engine's best target for a finish.
   const ref: Segment | null = !map ? null : kind === 'points' ? T20 : checkoutSolver(model, outRule).state(score, Number(darts)).aim;
 
+  const practice = kind === 'points' ? practiseScoring(bestScoringAims(model)[0]!.aim) : practiseFinishes([score], { darts: Number(darts) as 1 | 2 | 3, outRule });
+
   return (
     <div className="page aim-page">
       <h1>Where to aim</h1>
@@ -53,6 +57,7 @@ export function AimMap() {
         <>
           <section className="card" aria-label="Your aim map">
             <BestSpot map={map} kind={kind} score={score} darts={Number(darts)} fmt={fmt} unit={unit} ref0={ref} />
+            {practice && <div className="row"><PracticeButton practice={practice} /></div>}
             <MapBoard map={map} kind={kind} ref0={ref} fmt={fmt} unit={unit} />
             <p className="muted small">
               {measured ? 'From your measured scatter' : 'From your skill level'}: about ±{Math.round(Math.sqrt(spec.sx * spec.sy))} mm{spec.sx !== spec.sy ? ` (${Math.round(spec.sx)} across, ${Math.round(spec.sy)} up and down)` : ''}.

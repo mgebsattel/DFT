@@ -6,6 +6,8 @@ import { SetupAdvicePanel } from '../../components/SetupAdvicePanel';
 import { useStrategyOptions } from '../../app/profile';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { DecisionTree } from './DecisionTree';
+import { practiseDuel, practiseFinishes, practiseSetups, type Practice } from '@dft/modes';
+import { PracticeButton } from '../../components/Practice';
 import { Stepper } from '../../components/Stepper';
 
 /** Look up any finish: the recommended route and the full reasoning. */
@@ -54,7 +56,27 @@ export function Explore({ initialScore }: { initialScore?: number }) {
       ) : (
         <p className="error">Enter a score from 2 to 501.</p>
       )}
+      {valid && <PractiseIt score={score} darts={darts as 1 | 2 | 3} outRule={outRule} finishable={finishable} />}
       <LeaveTable options={opts} />
     </div>
+  );
+}
+
+/** The score you looked up as practice: a finish at the board, simulated or as a duel; without a finish, setting one up. */
+function PractiseIt({ score, darts, outRule, finishable }: { score: number; darts: 1 | 2 | 3; outRule: OutRule; finishable: boolean }) {
+  const ways: [string, Practice | null][] = finishable
+    ? [
+        ['At the board', practiseFinishes([score], { darts, outRule })],
+        ['Simulated', practiseFinishes([score], { darts, outRule, style: 'sim' })],
+        ['Duel', darts === 3 ? practiseDuel(score, score, outRule) : null],
+      ]
+    : darts === 3 ? [['At the board', practiseSetups([score], { outRule })]] : [];
+  const shown = ways.filter((w): w is [string, Practice] => !!w[1]);
+  if (!shown.length) return null;
+  return (
+    <section className="card" aria-label="Practise it">
+      <h2>{finishable ? `Practise ${score}` : `Practise setting up from ${score}`}</h2>
+      <div className="row">{shown.map(([name, p]) => <PracticeButton key={name} practice={p}>{name}</PracticeButton>)}</div>
+    </section>
   );
 }

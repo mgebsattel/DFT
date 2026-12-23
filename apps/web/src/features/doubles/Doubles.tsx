@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { MIN_DOUBLE_DARTS } from '@dft/modes';
+import { MIN_DOUBLE_DARTS, bobs27, practiseTargets } from '@dft/modes';
+import { PracticeButton } from '../../components/Practice';
 import { useDoubles } from '../../app/plan';
 import { useSettings } from '../../app/profile';
 import { navigate } from '../../app/router';
@@ -16,6 +17,7 @@ export function Doubles() {
   const best = r.safest.slice(0, 2);
   const fav = best.map(num);
   const already = fav.length > 0 && fav.length === settings.favouriteDoubles.length && fav.every((d) => settings.favouriteDoubles.includes(d));
+  const weak = practiseTargets(r.weakest.slice(0, 2));
   const plural = best.length > 1 ? 's' : '';
   return (
     <div className="page doubles-page">
@@ -41,6 +43,11 @@ export function Doubles() {
                 {saved && <span className="muted small" role="status">Saved: routes now prefer {best.length > 1 ? 'them' : 'it'}.</span>}
               </div>
             )}
+            <div className="row doubles-fav">
+              {weak && <PracticeButton primary practice={weak} />}
+              <PracticeButton practice={{ title: "Play Bob's 27", size: '21 doubles', start: { modeId: 'bobs-27', config: bobs27.defaultConfig } }} />
+            </div>
+            <p className="muted small">Tap a double to practise it.</p>
             <div className="table-wrap">
               <table className="doubles-table">
                 <thead>
@@ -56,7 +63,7 @@ export function Doubles() {
                     const share = (n: number) => (misses ? pct(n / misses) : '–');
                     return (
                       <tr key={d.double} className={d.verdict === 'worse' ? 'worse' : d.verdict === 'better' ? 'better' : ''}>
-                        <th scope="row">{d.double}</th>
+                        <th scope="row"><PracticeButton className="link" practice={practiseTargets([d.double])!} label={`Practise ${d.double}`}>{d.double}</PracticeButton></th>
                         <td>{d.darts}</td>
                         <td>{pct(d.rate)}</td>
                         <td className="muted">{pct(d.expected)}</td>

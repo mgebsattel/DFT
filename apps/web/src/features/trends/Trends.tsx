@@ -1,3 +1,4 @@
+import { PracticeCard } from '../../components/Practice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MODE_REGISTRY, weeklyTrends, type Goal, type TrendWeek } from '@dft/modes';
 import { useSettings } from '../../app/profile';
@@ -73,6 +74,7 @@ export function Trends() {
       </section>
 
       {sel !== null && weeks[sel] && <WeekDetail week={weeks[sel]} sessions={sessions} />}
+      <PracticeCard kinds={['scoring', 'doubles', 'finishing']} />
     </div>
   );
 }

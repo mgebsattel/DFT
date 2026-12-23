@@ -1,3 +1,4 @@
+import { PracticeCard } from '../../components/Practice';
 import { useMemo, useState } from 'react';
 import { COMPARE_MIN, addDays, comparePeriods, type CompareKey, type CompareSide, type MetricComparison, type Period } from '@dft/modes';
 import { useSettings } from '../../app/profile';
@@ -20,6 +21,8 @@ const MEASURES: Record<CompareKey, { name: string; value(v: number): string; cha
   checkout: { name: 'Checkouts', value: pct, change: (v) => signed(v, `${Math.abs(Math.round(v * 100))} pts`), unit: (n) => `${n} finish${n === 1 ? '' : 'es'}`, min: COMPARE_MIN.checkoutVisits },
   scatter: { name: 'Scatter', value: (v) => `${v.toFixed(1)} mm`, change: (v) => signed(v, `${Math.abs(v).toFixed(1)} mm`), unit: (n) => `${n} board dart${n === 1 ? '' : 's'}`, min: COMPARE_MIN.scatterDarts },
 };
+
+const PRACTICE = { scoring: 'scoring', x01: 'scoring', doubles: 'doubles', checkout: 'finishing' } as const;
 
 const VERDICT = {
   better: { icon: '▲', text: 'Better' },
@@ -51,6 +54,11 @@ export function Compare() {
     () => (settings && sessions ? comparePeriods(sessions, { before, after, dayOf, model: modelOf(settings) }) : null),
     [settings, sessions, before.from, before.to, after.from, after.to], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // What got worse first, then the rest.
+  const practise = useMemo(() => {
+    const worse = (rows ?? []).filter((m) => m.verdict === 'worse' && m.key !== 'scatter').map((m) => PRACTICE[m.key as Exclude<CompareKey, 'scatter'>]);
+    return [...new Set([...worse, ...Object.values(PRACTICE)])];
+  }, [rows]);
   if (!rows) return <div className="page"><p className="muted">Loading…</p></div>;
   const setDate = (side: 'before' | 'after', end: 'from' | 'to', v: string) => v && setCustom((c) => ({ ...c, [side]: { ...c[side], [end]: v } }));
 
@@ -83,6 +91,8 @@ export function Compare() {
         </thead>
         <tbody>{rows.map((m) => <Row key={m.key} m={m} />)}</tbody>
       </table>
+
+      <PracticeCard kinds={practise} />
 
       <div className="muted small compare-notes">
         <p>Scoring average is the scoring trainer; X01 scoring is your X01 visits that start above 170.</p>

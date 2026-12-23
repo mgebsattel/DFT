@@ -6,7 +6,7 @@ import { RouteChips } from '../../components/RouteChips';
 import { profileFromSettings, useSettings } from '../../app/profile';
 import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
-import { startDrill } from '../checkout-trainer/start';
+import { startPractice } from '../../app/practice';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { useSessions } from '../../app/progress';
 import { drillSessions, loadBoardFinishes } from './load';
@@ -60,13 +60,11 @@ export function Stats() {
 
   async function trainWeakest() {
     const pool = finishPool({ min: 2, max: 170 });
-    await startDrill(repos, {
+    // Double out, like the numbers on this page: otherwise the practice wouldn't count here.
+    await startPractice(repos, { modeId: 'checkout-drill', config: {
       source: { kind: 'weighted', min: 2, max: 170, excludeBogeys: true, weights: weakestOnlyWeights(stats!, pool, weakest.length) },
-      style: view,
-      dartsPerVisit: 3,
-      outRule: 'double',
-      rounds: 10,
-    }, false);
+      style: view, dartsPerVisit: 3, outRule: 'double', rounds: 10,
+    } });
   }
 
   return (
@@ -207,6 +205,14 @@ function InsightsLink() {
       <a className="insights-link card" href="#/compare">
         <strong>Compare two periods →</strong>
         <span className="muted small">Is your training working? Last month against the one before, with whether each change is more than chance.</span>
+      </a>
+      <a className="insights-link card" href="#/doubles">
+        <strong>Your doubles →</strong>
+        <span className="muted small">How often you hit each double and how you miss it, from every mode. Tap one to practise it.</span>
+      </a>
+      <a className="insights-link card" href="#/goals">
+        <strong>Goals →</strong>
+        <span className="muted small">What you want to reach, and how far you are.</span>
       </a>
       <a className="insights-link card" href="#/finishes">
         <strong>Finish map →</strong>

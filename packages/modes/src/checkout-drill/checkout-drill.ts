@@ -21,6 +21,8 @@ export type FinishSource =
       readonly max: number;
       readonly excludeBogeys: boolean;
       readonly weights: Readonly<Record<number, number>>;
+      /** Only the finishes with a weight, picked for this session (phase 37): not "weakest first". */
+      readonly chosen?: boolean;
     };
 
 export interface CheckoutDrillConfig {

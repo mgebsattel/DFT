@@ -20,6 +20,7 @@ export * from './analysis/throws';
 export * from './analysis/choices';
 export * from './analysis/doubles';
 export * from './training/plan';
+export * from './training/practice';
 export * from './training/scoring';
 export * from './progress/progress';
 export * from './analysis/your-visits';

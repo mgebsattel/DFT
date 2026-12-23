@@ -5,11 +5,13 @@
  */
 import { doublesReport } from '../analysis/doubles';
 import {
-  SKILL_LEVELS, adviseLeg, canFinish, fitScatter, label, legSolver, minDartsToFinish, parseSegment, throwModelFor,
+  SKILL_LEVELS, adviseLeg, bestScoringAims, canFinish, fitScatter, label, legSolver, minDartsToFinish, parseSegment, throwModelFor,
   type OutRule, type Segment, type ThrowSpec,
 } from '@dft/core';
 import { landingsOf, type Landing } from '../analysis/throws';
-import { yourVisits } from '../analysis/your-visits';
+import { boardFinishStats, yourVisits } from '../analysis/your-visits';
+import { WARM_UP, practiseDuel, practiseFinishes, practiseScoring, practiseSetups, practiseTargets, type Practice } from '../training/practice';
+import { weakestFinishes, weaknessWeights } from '../checkout-drill/stats';
 import { summariseChoices, x01Choices, type ChoiceSummary } from '../analysis/choices';
 import { aimedDartsOf, MIN_POSITIONED_DARTS, type StoredSession, type VisitDart } from '../calibration';
 import { checkoutDrill, type CheckoutDrillConfig, type DrillEvent } from '../checkout-drill/checkout-drill';
@@ -127,8 +129,10 @@ export interface TrendPoint {
 export interface Suggestion {
   readonly text: string;
   readonly why: string;
-  /** App route to practise it, e.g. "train". */
-  readonly route: string;
+  /** Practice that starts with one tap (phase 37). */
+  readonly practice?: Practice;
+  /** Without a practice: the page that helps, e.g. "strategy". */
+  readonly route?: string;
 }
 
 export interface Insights {
@@ -433,11 +437,17 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
   // What to practise.
   const suggestions: Suggestion[] = [];
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  /** A practice, or the page to choose one on when there is nothing exact to drill. */
+  const or = (practice: Practice | null, route: string) => (practice ? { practice } : { route });
+  /** The scores that cost the most, once each. */
+  const costliest = (xs: readonly { score: number; lost: number }[]) =>
+    [...new Set(xs.filter((x) => x.lost > 0.005).sort((a, b) => b.lost - a.lost).map((x) => x.score))].slice(0, 6);
+  const quizLosses = (mode: DecisionLoss['mode']) => costliest(losses.filter((l) => l.mode === mode));
   for (const t of targets.filter((x) => x.verdict === 'worse').sort((a, b) => a.z - b.z).slice(0, 2)) {
     suggestions.push({
       text: `Practise ${t.aim}`,
       why: `You hit it ${pct(t.rate)} of the time; with your scatter ${pct(t.expected)} is normal.`,
-      route: t.aim.startsWith('D') || t.aim === 'Bull' ? 'train' : t.aim.startsWith('T') ? 'play/scoring' : 'play/around-the-clock',
+      ...or(practiseTargets([t.aim]), 'play/around-the-clock'),
     });
   }
   if (suggestedFavourites.length) {
@@ -448,37 +458,43 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
     });
   }
   if (decisions && decisions.checkout.count && decisions.checkout.visitsLost > 0.03) {
-    suggestions.push({ text: 'Learn the checkout routes', why: `Your route choices cost ${decisions.checkout.visitsLost.toFixed(2)} visits per finish on average.`, route: 'train' });
+    suggestions.push({ text: 'Learn the checkout routes', why: `Your route choices cost ${decisions.checkout.visitsLost.toFixed(2)} visits per finish on average.`, ...or(practiseFinishes(quizLosses('checkout'), { style: 'quiz' }), 'train') });
   }
   if (aimChoices && aimChoices.legs >= 3 && aimChoices.lost / aimChoices.legs > 0.05) {
     const worst = (['scoring', 'setup', 'checkout'] as const).reduce((a, b) => (aimChoices.byPhase[b].lost > aimChoices.byPhase[a].lost ? b : a));
     suggestions.push({
       text: worst === 'checkout' ? 'Learn the checkout routes' : worst === 'setup' ? 'Practise set-ups' : 'Check what you aim at when scoring',
       why: `Your aims in X01 cost ${(aimChoices.lost / aimChoices.legs).toFixed(2)} visits per leg, most of it ${worst === 'scoring' ? 'when scoring' : worst === 'setup' ? 'setting up finishes' : 'on checkouts'}.`,
-      route: worst === 'checkout' ? 'train' : worst === 'setup' ? 'setup-train' : 'strategy',
+      // Aiming is the weakness: simulated checkouts grade every aim, also after a miss.
+      ...(worst === 'scoring' ? { route: 'aim' } : worst === 'setup' ? or(practiseSetups(undefined, { style: 'quiz' }), 'setup-train')
+        : or(practiseFinishes(costliest(perGame.flat().filter((c) => c.phase === 'checkout').map((c) => ({ score: c.remaining, lost: c.lost }))), { style: 'sim' }), 'train')),
     });
   }
   if (decisions && decisions.setup.count && decisions.setup.visitsLost > 0.03) {
-    suggestions.push({ text: 'Practise set-ups', why: `Your set-up choices cost ${decisions.setup.visitsLost.toFixed(2)} visits each on average.`, route: 'setup-train' });
+    suggestions.push({ text: 'Practise set-ups', why: `Your set-up choices cost ${decisions.setup.visitsLost.toFixed(2)} visits each on average.`, ...or(practiseSetups(quizLosses('setup'), { style: 'quiz' }), 'setup-train') });
   }
   if (legs && legs.won >= 3) {
     const scoring = legs.yours.scoringDarts - legs.expected.scoringDarts;
     const fin = legs.yours.finishingDarts - legs.expected.finishingDarts;
-    if (fin > 1.5 && fin >= scoring) suggestions.push({ text: 'Work on finishing', why: `You need ${fin.toFixed(1)} more darts from 170 down than a player with your scatter.`, route: 'train' });
-    else if (scoring > 1.5) suggestions.push({ text: 'Work on scoring', why: `You need ${scoring.toFixed(1)} more darts to get to 170 than a player with your scatter.`, route: 'play/scoring' });
+    if (fin > 1.5 && fin >= scoring) {
+      const stats = boardFinishStats(sessions, model);
+      const weak = weakestFinishes(stats, { limit: 8 }).map((s) => s.score);
+      const practice = practiseFinishes(weak, { weights: weaknessWeights(stats, weak) }) ?? practiseFinishes([40, 50, 60, 70, 80]);
+      suggestions.push({ text: 'Work on finishing', why: `You need ${fin.toFixed(1)} more darts from 170 down than a player with your scatter.`, ...or(practice, 'train') });
+    } else if (scoring > 1.5) suggestions.push({ text: 'Work on scoring', why: `You need ${scoring.toFixed(1)} more darts to get to 170 than a player with your scatter.`, practice: practiseScoring(bestScoringAims(model)[0]!.aim) });
   }
   const bogeyRate = finishing.bogeyRate;
   if (bogeyRate !== null && lowEnds >= 10 && bogeyRate > 0.1) {
-    suggestions.push({ text: 'Avoid bogey leaves', why: `${pct(bogeyRate)} of your visits ending on 170 or less left no finish.`, route: 'setup-train' });
+    suggestions.push({ text: 'Avoid bogey leaves', why: `${pct(bogeyRate)} of your visits ending on 170 or less left no finish.`, ...or(practiseSetups(), 'setup-train') });
   }
   if (warmup && warmup.restRate - warmup.firstRate > 0.08) {
-    suggestions.push({ text: 'Warm up before you count', why: `Your first 9 darts hit ${pct(warmup.firstRate)}, later ${pct(warmup.restRate)}.`, route: 'play/around-the-clock' });
+    suggestions.push({ text: 'Warm up before you count', why: `Your first 9 darts hit ${pct(warmup.firstRate)}, later ${pct(warmup.restRate)}.`, practice: WARM_UP });
   }
   if (misses && Math.abs(misses.spec.by) >= 3) {
     suggestions.push({ text: `You land ${Math.abs(misses.spec.by).toFixed(0)} mm ${misses.spec.by < 0 ? 'low' : 'high'} on average`, why: 'A steady offset is easier to fix than scatter: adjust your aim point or release.', route: 'strategy' });
   }
   if (pressure && pressure.normal.average !== null && pressure.average !== null && pressure.visits >= 10 && pressure.normal.average - pressure.average > 6) {
-    suggestions.push({ text: 'Practise under pressure', why: `Your average drops from ${pressure.normal.average.toFixed(1)} to ${pressure.average.toFixed(1)} when the opponent is on a finish.`, route: 'play/x01' });
+    suggestions.push({ text: 'Practise under pressure', why: `Your average drops from ${pressure.normal.average.toFixed(1)} to ${pressure.average.toFixed(1)} when the opponent is on a finish.`, ...or(practiseDuel(41, 100), 'play/finish-duel') });
   }
 
   return {

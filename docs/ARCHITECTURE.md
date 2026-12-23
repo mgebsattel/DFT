@@ -306,6 +306,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **34 – Screen stays on, camera reconnects** ✅ | The screen doesn't dim or lock during a game or drill; a lost camera scorer connection comes back by itself, with a note to check the visit; `apps/web` declares React |
 | **35 – Finish duel** ✅ | You and the computer race to check out the same finish, three darts at a time; first to 1, 3, 5 or 10 rounds; the computer at your own level or Pro to Beginner |
 | **36 – Every game counts, with the right aim** ✅ | X01, 121 and duels count in Insights, Your finishes, weakest-first drills and the training plan, judged against your scatter; X01 scoring has its own line in Trends, Compare and Visits; "Change aim" in every board mode |
+| **37 – Every analysis leads to practice** ✅ | Insights suggestions, Your doubles, Explore, Where to aim, Your board, Trends, Compare, Visits, Your legs, Session curve and finished sessions start matching practice with one tap |
 
 ## 13. Key design decisions (summary)
 
@@ -1159,3 +1160,29 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Checked in the browser:** changing the aim in a duel, with the computer's turn after it, at phone width (the row shares the plan's lines there) and 1024×650; the other three modes' screens; Stats, Trends, Visits, Compare, Insights and the training plan with 24 generated X01 legs. Not checked: a real iPad or phone, camera input with an own aim.
 - **Known limit:** the finish map judges trainer rounds with 1 or 2 darts against a full visit of 3.
 - **Specs.** `tests/roadmap/phase-36-every-game.test.ts` and `apps/web/test/phase-36-ui.test.tsx`.
+
+## 52. Phase 37 status (2026-12-23)
+
+**Every analysis leads to practice.** Before, most analysis pages were dead ends, and Insights sent a weak double to the checkout trainer's settings.
+
+- **Ready-made practices** (`packages/modes/src/training/practice.ts`): plain data (`Practice` = title, size, `PracticeStart`), so Insights can make them in the worker. `practiseFinishes`, `practiseTargets`, `practiseScoring`, `practiseSetups` and `practiseDuel` return null when nothing exact can be drilled. `nextPractice(session)` says what a finished session shows you should practise; a new mode adds its case there.
+- **One start** (`apps/web/src/app/practice.ts`: `startPractice`): adds your strategy, a seed and the saved out rule, unless the practice has its own. The training plan, Stats and the finish map use it too. A practice never changes the remembered drill set-up.
+- **In the app** (`components/Practice.tsx`): `PracticeButton` (one tap, a double tap starts one session), `PracticeCard` ("Practise now": the matching training plan items, made from your latest sessions) and `NextPractice` (end of a session).
+
+| Where | What starts |
+|---|---|
+| Insights | Each suggestion's own practice: a weak double is thrown at itself, costly quiz routes come back as a quiz, pressure is a finish duel. Page links stay where a page is the answer (Strategy, Where to aim) |
+| Your doubles | The two weakest, any double in the table, Bob's 27 |
+| Explore | The finish at the board, simulated or as a duel; without a finish, setting up from that score |
+| Where to aim | Scoring at your best treble, or the finish shown |
+| Your board | The target you look at |
+| Trends, Compare | Scoring, doubles, finishing (Compare: what got worse first) |
+| Visits, Your legs, Session curve | Scoring; scoring and doubles; a warm-up |
+| End of a session | What you just missed: finishes (X01: up to 100), slow targets, doubles without a hit, wasted set-ups |
+
+- **New config fields:** `SetupDrillConfig.scores` (only these start scores) and `chosen` on a weighted finish source (named "Chosen finishes" instead of "Weakest first").
+- **Out rule.** Stats and the finish map keep double out, because they only count double-out visits.
+- **Not in today's plan.** A practice started from a "Practise now" card doesn't tick off the item on Home.
+- **Checked in the browser** with 40 generated sessions. Phone width: Insights, Your doubles, Your legs, Explore. 1024×690: every page in the table except Your doubles; the end of an X01 game; starting a duel, a simulated drill and a set-up drill. Not seen there: the end-of-session button after the other modes (specs only), a real iPad or phone.
+- **Known limit:** Insights' "Warm up before you count" compares raw hit rates, so it can disagree with the Session curve, which allows for the targets you threw at.
+- **Specs.** `tests/roadmap/phase-37-practice.test.ts` and `apps/web/test/phase-37-ui.test.tsx`.

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { SKILL_LEVELS, gaussianModel } from '@dft/core';
 import { duelBotDart, duelFinishes, finishDuel, strategyOptions, undoCount, type DuelPlayer, type DuelRound, type FinishDuelConfig } from '@dft/modes';
 import type { Settings } from '@dft/storage';
+import { NextPractice } from '../../components/Practice';
 import { AimRow, useOwnAim } from '../../components/AimRow';
 import { DartInput } from '../../components/DartInput';
 import { NewBests } from '../../components/NewBests';
@@ -16,7 +17,7 @@ import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 import { PRESETS, Segmented } from '../checkout-trainer/TrainerSetup';
 import { DecisionTree } from '../explore/DecisionTree';
-import { ratesText, useComputerThrows, useWarmLegEngine } from './computer';
+import { evenOpponent, ratesText, useComputerThrows, useWarmLegEngine } from './computer';
 import { startGame, useGame } from './session';
 
 const LEVELS = Object.values(SKILL_LEVELS);
@@ -27,7 +28,7 @@ const computer = (c: FinishDuelConfig) => `Computer (${c.opponent.name})`;
 function opponentFor(choice: string, s: Settings): FinishDuelConfig['opponent'] {
   const level = LEVELS.find((l) => l.id === choice);
   if (level) return { name: level.name, sigma: level.sigma };
-  return { name: 'Even', sigma: s.throwSpec ? Math.sqrt(s.throwSpec.sx * s.throwSpec.sy) : s.throwSigma };
+  return evenOpponent(s);
 }
 
 export function FinishDuelSetup() {
@@ -156,6 +157,7 @@ export function FinishDuelScreen({ id }: { id: string }) {
           )}
           <div className="row actions">
             <button className="primary" onClick={() => navigate('play/finish-duel')}>Play again</button>
+            <NextPractice session={session} />
             <button onClick={() => navigate('stats')}>Stats</button>
           </div>
         </section>

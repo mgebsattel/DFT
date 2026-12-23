@@ -1,6 +1,10 @@
 /** Playing against the computer (X01 and the finish duel). */
 import { useEffect } from 'react';
+import type { Settings } from '@dft/storage';
 import { gaussianModel, hitRates, legSolver, type OutRule, type ThrowModel } from '@dft/core';
+
+/** The computer at your own level: your scatter's size, without its shape or your aim bias. */
+export const evenOpponent = (s: Settings) => ({ name: 'Even', sigma: s.throwSpec ? Math.sqrt(s.throwSpec.sx * s.throwSpec.sy) : s.throwSigma });
 
 /** "T20 13%, D16 11%" for a scatter. */
 export function ratesText(sigma: number): string {

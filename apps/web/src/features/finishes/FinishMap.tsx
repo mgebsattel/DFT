@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { bestRoute, label } from '@dft/core';
 import {
-  DEFAULT_DRILL_CONFIG, mapPracticeWeights, mapRange, type FinishCell, type MapRange, type MapVerdict, type QuizVerdict,
+  mapPracticeWeights, mapRange, type FinishCell, type MapRange, type MapVerdict, type QuizVerdict,
 } from '@dft/modes';
 import { useRepos } from '../../app/repos';
 import { optionsFromSettings, useSettings } from '../../app/profile';
@@ -10,7 +10,7 @@ import { insightSessions } from '../insights/run';
 import { useSessions } from '../../app/progress';
 import { RouteChips } from '../../components/RouteChips';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
-import { startDrill } from '../checkout-trainer/start';
+import { startPractice } from '../../app/practice';
 
 type Layer = 'board' | 'quiz';
 type Selection = { kind: 'score'; score: number } | { kind: 'row'; from: number; to: number } | null;
@@ -64,11 +64,11 @@ export function FinishMap() {
   const count = (v: string) => cells.filter((c) => (layer === 'board' ? c.verdict : c.quizVerdict) === v).length;
 
   async function practise(from: number, to: number) {
-    const base = { ...DEFAULT_DRILL_CONFIG, style: layer, rounds: 10, outRule: 'double' as const };
     const source = from === to
       ? { kind: 'fixed' as const, score: from }
       : { kind: 'weighted' as const, min: from, max: to, excludeBogeys: true, weights: mapPracticeWeights(cells!, from, to, layer) };
-    await startDrill(repos, { ...base, source }, false);
+    // Double out, like the map: otherwise the practice wouldn't count here.
+    await startPractice(repos, { modeId: 'checkout-drill', config: { source, style: layer, dartsPerVisit: 3, rounds: 10, outRule: 'double' } });
   }
 
   return (

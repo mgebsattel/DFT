@@ -16,6 +16,8 @@ export interface SetupDrillConfig {
   readonly max: number;
   /** Also draw bogey numbers (159, 162, …) even when outside [min, max]. */
   readonly includeBogeys: boolean;
+  /** Draw only from these scores (phase 37). */
+  readonly scores?: readonly number[];
   readonly style: 'quiz' | 'board';
   readonly outRule: OutRule;
   readonly rounds: number | null;
@@ -82,7 +84,8 @@ export function setupStrategy(c: SetupDrillConfig): StrategyOptions {
 }
 
 /** Start scores this config can draw. */
-export function setupPool(c: Pick<SetupDrillConfig, 'min' | 'max' | 'includeBogeys' | 'outRule'>): number[] {
+export function setupPool(c: Pick<SetupDrillConfig, 'min' | 'max' | 'includeBogeys' | 'outRule' | 'scores'>): number[] {
+  if (c.scores) return [...new Set(c.scores)].filter((n) => n >= 2 && n <= 501 && !canFinish(n, 3, c.outRule)).sort((a, b) => a - b);
   const out = new Set<number>();
   for (let n = Math.max(c.min, 2); n <= Math.min(c.max, 501); n++) if (!canFinish(n, 3, c.outRule)) out.add(n);
   if (c.includeBogeys) for (let n = 2; n <= 180; n++) if (!canFinish(n, 3, c.outRule) && n > 100) out.add(n);

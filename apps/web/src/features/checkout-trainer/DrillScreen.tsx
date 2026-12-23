@@ -6,6 +6,7 @@ import {
 } from '@dft/modes';
 import type { SessionRecord } from '@dft/storage';
 import { DartPad } from '../../components/DartPad';
+import { NextPractice } from '../../components/Practice';
 import { AimRow, useOwnAim } from '../../components/AimRow';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
@@ -81,7 +82,7 @@ export function DrillScreen({ id }: { id: string }) {
           <BoardRound cfg={cfg} state={state} showPlan={showPlan} setShowPlan={setShowPlan} dispatch={dispatch} why={why} setWhy={setWhy} />
         )
       ) : (
-        <><Summary state={state} />{session && state.config.style === 'board' && <SessionThrows session={session} />}</>
+        <><Summary state={state} session={session} />{session && state.config.style === 'board' && <SessionThrows session={session} />}</>
       )}
     </div>
   );
@@ -325,7 +326,7 @@ function Feedback({ round, config, onNext, onUndo }: { round: RoundRecord; confi
   );
 }
 
-function Summary({ state }: { state: CheckoutDrillState }) {
+function Summary({ state, session }: { state: CheckoutDrillState; session: DrillSession }) {
   const s = checkoutDrill.summary(state);
   const sim = state.config.style === 'sim';
   const missed = sim
@@ -363,6 +364,7 @@ function Summary({ state }: { state: CheckoutDrillState }) {
       )}
       <div className="row actions">
         <button className="primary" onClick={() => navigate('train')}>Train again</button>
+        <NextPractice session={session} />
         <button onClick={() => navigate('history')}>History</button>
       </div>
     </section>

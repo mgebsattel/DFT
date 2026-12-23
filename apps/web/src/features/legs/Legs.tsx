@@ -1,3 +1,4 @@
+import { PracticeCard } from '../../components/Practice';
 import { useMemo } from 'react';
 import { LEG_MIN_LEGS, legReport, type First9Report, type LegDoublesReport } from '@dft/modes';
 import { dayOf, useSessions } from '../../app/progress';
@@ -25,6 +26,7 @@ export function Legs() {
         <>
           <First9 f={r.first9} />
           <Doubles d={r.doubles} />
+          <PracticeCard kinds={['scoring', 'doubles']} />
         </>
       )}
     </div>

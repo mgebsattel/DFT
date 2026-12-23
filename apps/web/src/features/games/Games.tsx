@@ -6,6 +6,7 @@ import {
   type AroundTheClockConfig, type Bobs27Config, type CricketConfig, type X01Config, type X01Hint, type X01State,
 } from '@dft/modes';
 import { DartInput } from '../../components/DartInput';
+import { NextPractice } from '../../components/Practice';
 import { AimRow, useOwnAim } from '../../components/AimRow';
 import { TotalPad } from '../../components/TotalPad';
 import { Stepper } from '../../components/Stepper';
@@ -264,6 +265,7 @@ function Done({ title, children, again, session, extra }: { title: string; child
         {children}
         <div className="row actions">
           <button className="primary" onClick={() => navigate(again)}>Play again</button>
+          {session && <NextPractice session={session} />}
           <button onClick={() => navigate('stats')}>Stats</button>
         </div>
       </section>

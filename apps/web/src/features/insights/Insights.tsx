@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Insights as InsightsData, LegShape, PressureSide } from '@dft/modes';
 import { insightSessions, runInsights } from './run';
+import { PracticeButton } from '../../components/Practice';
 import { ThrowReport } from '../../components/ThrowReport';
 import { ChoiceSummaryView } from '../../components/ChoiceSummary';
 import { useSettings } from '../../app/profile';
@@ -53,7 +54,15 @@ function Body({ d }: { d: InsightsData }) {
         {d.suggestions.length === 0 ? <p className="muted">Nothing stands out yet. Suggestions appear as soon as the data shows a clear weakness.</p> : (
           <ul className="suggestions">
             {d.suggestions.map((s) => (
-              <li key={s.text}><a href={`#/${s.route}`}><strong>{s.text}</strong></a><span className="muted small">{s.why}</span></li>
+              <li key={s.text}>
+                <div>
+                  <strong>{s.text}</strong>
+                  <span className="muted small">{s.why}{s.practice && ` ${s.practice.title}: ${s.practice.size}.`}</span>
+                </div>
+                {s.practice
+                  ? <PracticeButton practice={s.practice} label={`Start: ${s.text}`}>Start</PracticeButton>
+                  : <a className="small" href={`#/${s.route}`}>Open</a>}
+              </li>
             ))}
           </ul>
         )}

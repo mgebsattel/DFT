@@ -1,3 +1,4 @@
+import { PracticeCard } from '../../components/Practice';
 import { useMemo, useState } from 'react';
 import { CURVE_MIN_DARTS, SITTING_GAP_MIN, addDays, sessionCurve, type SessionCurve } from '@dft/modes';
 import { useSettings } from '../../app/profile';
@@ -40,6 +41,7 @@ export function Curve() {
             <h2>Session length</h2>
             <p className={`small fade-verdict ${c.tiredness.verdict === 'tires' ? 'fades' : c.tiredness.verdict === 'holds' ? 'improves' : ''}`}>{lengthText(c)}</p>
           </section>
+          <PracticeCard kinds={['warmup']} />
         </>
       )}
     </div>

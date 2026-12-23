@@ -18,13 +18,16 @@ import { navigate } from '../../app/router';
 import { strategyConfig } from '../../app/profile';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { PlayArea } from '../../components/PlayArea';
+import { NextPractice } from '../../components/Practice';
+import { startSetupDrill } from '../../app/practice';
 
 type SetupSession = SessionRecord<SetupDrillConfig, SetupEvent>;
 
 const PRESETS: [string, number, number][] = [['171–220', 171, 220], ['171–300', 171, 300], ['221–360', 221, 360], ['301–501', 301, 501]];
 
 export function describeSetupConfig(c: SetupDrillConfig): string {
-  return `Setup · ${c.min}–${c.max}${c.includeBogeys ? ' + bogeys' : ''} · ${c.style === 'quiz' ? 'Quiz' : 'Board'}`;
+  const range = c.scores ? (c.scores.length > 3 ? `${c.scores.length} chosen scores` : c.scores.join(', ')) : `${c.min}–${c.max}${c.includeBogeys ? ' + bogeys' : ''}`;
+  return `Setup · ${range} · ${c.style === 'quiz' ? 'Quiz' : 'Board'}`;
 }
 
 /** Setup trainer settings. */
@@ -36,14 +39,7 @@ export function SetupTrainerSetup() {
 
   async function start() {
     const s = await repos.settings.load();
-    const full: SetupDrillConfig = {
-      ...cfg, outRule: s.outRule, seed: Math.floor(Math.random() * 2 ** 31), ...strategyConfig(s),
-    };
-    const state = setupDrill.init(full);
-    const now = Date.now();
-    const id = newSessionId();
-    await repos.sessions.save({ id, modeId: setupDrill.id, config: full, events: [], createdAt: now, updatedAt: now, finished: false, summary: setupDrill.summary(state) });
-    navigate(`setup/${id}`);
+    await startSetupDrill(repos, { ...cfg, outRule: s.outRule });
   }
 
   return (
@@ -145,7 +141,7 @@ export function SetupScreen({ id }: { id: string }) {
           <BoardSetup state={state} why={why} setWhy={setWhy} dispatch={dispatch} />
         )
       ) : (
-        <><SetupSummary state={state} />{session && state.config.style === 'board' && <SessionThrows session={session} />}</>
+        <><SetupSummary state={state} session={session} />{session && state.config.style === 'board' && <SessionThrows session={session} />}</>
       )}
     </div>
   );
@@ -229,7 +225,7 @@ function SetupFeedback({ round, config, onNext, onUndo }: { round: SetupRound; c
   );
 }
 
-function SetupSummary({ state }: { state: SetupDrillState }) {
+function SetupSummary({ state, session }: { state: SetupDrillState; session: SetupSession }) {
   const s = setupDrill.summary(state);
   const missed = state.history.filter((r) => !['correct', 'set-up', 'checked-out', 'skipped'].includes(r.outcome));
   return (
@@ -251,6 +247,7 @@ function SetupSummary({ state }: { state: SetupDrillState }) {
       )}
       <div className="row actions">
         <button className="primary" onClick={() => navigate('setup-train')}>Train again</button>
+        <NextPractice session={session} />
         <button onClick={() => navigate('history')}>History</button>
       </div>
     </section>

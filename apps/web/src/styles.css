@@ -323,7 +323,10 @@ table.cricket th.on { color: #8fd3a8; }
 .insights-page section { margin-top: 1rem; }
 .insights-page h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
 .suggestions { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
-.suggestions li { display: grid; gap: 0.15rem; }
+.suggestions li { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.suggestions li > div { display: grid; gap: 0.15rem; min-width: 0; }
+.practice-card .plan-item { grid-template-columns: 1fr auto; }
+.practice-card .plan-items { margin-top: 0.4rem; }
 table.mini { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0.4rem 0; }
 table.mini th, table.mini td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); }
 table.mini th { color: var(--muted); font-weight: 500; }
@@ -336,7 +339,7 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .card > :first-child, .explainer > :first-child { margin-top: 0; }
 .card > :last-child, .explainer > :last-child { margin-bottom: 0; }
 /* Cards one after another keep the same 1rem gap as the Stats page. */
-.card + .card { margin-top: 1rem; }
+.card + .card, .split + .card, .explainer + .card { margin-top: 1rem; }
 
 /* Top bar: brand | menu | profile; on phones two rows (brand + profile, then the menu across the width). */
 .topbar { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'brand nav profile'; gap: 0.5rem; }

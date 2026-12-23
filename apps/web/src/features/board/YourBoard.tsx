@@ -1,6 +1,7 @@
+import { PracticeButton } from '../../components/Practice';
 import { useMemo, useState } from 'react';
 import { label, segmentAt } from '@dft/core';
-import { MODE_REGISTRY, addDays, analyseThrows, boardPicture, heatBandwidth, heatGrid, landingShares, landingsIn, type TargetPicture } from '@dft/modes';
+import { MODE_REGISTRY, addDays, analyseThrows, boardPicture, heatBandwidth, heatGrid, landingShares, landingsIn, type TargetPicture, practiseTargets } from '@dft/modes';
 import { HeatLayer } from '../../components/HeatLayer';
 import { RAMP_CSS } from '../../components/ramp';
 import { Dartboard } from '../../components/Dartboard';
@@ -42,6 +43,7 @@ export function YourBoard() {
   if (!ls) return <div className="page"><p className="muted">Loading…</p></div>;
 
   const one = target === 'all' ? null : pic.find((t) => t.aim === target) ?? null;
+  const practice = one && practiseTargets([one.aim]);
   const dots = one ? ls.filter((l) => l.aim === one.aim) : [];
   const all = analyseThrows(ls);
   const shown = one ? [one] : pic;
@@ -94,6 +96,7 @@ export function YourBoard() {
                 ))}
               </ul>
             )}
+            {practice && <div className="row"><PracticeButton practice={practice} /></div>}
             {!one && all.drift && <p className="small">Across all targets you land <strong>{all.drift}</strong> on average.</p>}
             <p className="muted small"><a href="#/insights">More about your throw in Insights →</a></p>
           </>

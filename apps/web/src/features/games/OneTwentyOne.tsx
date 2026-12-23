@@ -1,6 +1,7 @@
 /** 121 (phase 9): a checkout ladder. Setup and play screens. */
 import { useState } from 'react';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneState } from '@dft/modes';
+import { NextPractice } from '../../components/Practice';
 import { AimRow, useOwnAim } from '../../components/AimRow';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
@@ -112,6 +113,7 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
           </ol>
           <div className="row actions">
             <button className="primary" onClick={() => navigate('play/121')}>Play again</button>
+            <NextPractice session={session} />
             <button onClick={() => navigate('stats')}>Stats</button>
           </div>
         </section>

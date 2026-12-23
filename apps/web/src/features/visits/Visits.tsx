@@ -1,3 +1,4 @@
+import { PracticeCard } from '../../components/Practice';
 import { useMemo, useState } from 'react';
 import { MIN_POSITION_DARTS, addDays, visitBreakdown, type VisitBreakdown, type VisitSpread } from '@dft/modes';
 import { useSettings } from '../../app/profile';
@@ -32,6 +33,7 @@ export function Visits() {
       <VisitScores title="Your scoring visits" v={b.visits} pointsByDart={b.pointsByDart} empty="No full visits in the scoring trainer in this period yet." />
       <VisitScores title="Your X01 scoring visits" v={b.x01Visits} empty="No X01 visits above 170 in this period yet." />
       <DartsOfVisit b={b} />
+      <PracticeCard kinds={['scoring']} />
     </div>
   );
 }
