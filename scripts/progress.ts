@@ -56,6 +56,7 @@ const PHASES: Record<number, string> = {
   33: 'Tablet landscape layout',
   34: 'Screen stays on, camera reconnects',
   35: 'Finish duel',
+  36: 'Every game counts, with the right aim',
 };
 
 const root = join(import.meta.dirname, '..');

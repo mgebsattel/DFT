@@ -15,6 +15,7 @@ const signed = (v: number, s: string) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}$
 
 const MEASURES: Record<CompareKey, { name: string; value(v: number): string; change(v: number): string; unit(n: number): string; min: number }> = {
   scoring: { name: 'Scoring average', value: (v) => v.toFixed(1), change: (v) => signed(v, Math.abs(v).toFixed(1)), unit: (n) => `${n} visit${n === 1 ? '' : 's'}`, min: COMPARE_MIN.scoringVisits },
+  x01: { name: 'X01 scoring', value: (v) => v.toFixed(1), change: (v) => signed(v, Math.abs(v).toFixed(1)), unit: (n) => `${n} visit${n === 1 ? '' : 's'}`, min: COMPARE_MIN.scoringVisits },
   doubles: { name: 'Doubles hit rate', value: pct, change: (v) => signed(v, `${Math.abs(Math.round(v * 100))} pts`), unit: (n) => `${n} dart${n === 1 ? '' : 's'}`, min: COMPARE_MIN.doubleDarts },
   checkout: { name: 'Checkouts', value: pct, change: (v) => signed(v, `${Math.abs(Math.round(v * 100))} pts`), unit: (n) => `${n} finish${n === 1 ? '' : 'es'}`, min: COMPARE_MIN.checkoutVisits },
   scatter: { name: 'Scatter', value: (v) => `${v.toFixed(1)} mm`, change: (v) => signed(v, `${Math.abs(v).toFixed(1)} mm`), unit: (n) => `${n} board dart${n === 1 ? '' : 's'}`, min: COMPARE_MIN.scatterDarts },
@@ -84,6 +85,7 @@ export function Compare() {
       </table>
 
       <div className="muted small compare-notes">
+        <p>Scoring average is the scoring trainer; X01 scoring is your X01 visits that start above 170.</p>
         <p>Doubles and checkouts are judged against what your scatter predicts for the doubles and finishes you actually played, so an easier mix doesn&apos;t count as progress. Lower scatter is better.</p>
         <p>&quot;Better&quot; or &quot;Worse&quot; means a change this big would happen by chance less than 1 time in 20. &quot;Could be chance&quot; doesn&apos;t mean nothing changed: more darts make it clearer. Each period needs {COMPARE_MIN.scoringVisits} scoring visits, {COMPARE_MIN.doubleDarts} darts at doubles, {COMPARE_MIN.checkoutVisits} finishes at the board or {COMPARE_MIN.scatterDarts} darts entered on the board.</p>
         <p><a href="#/trends">Week by week in charts →</a></p>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { MIN_POSITION_DARTS, addDays, visitBreakdown, type VisitBreakdown } from '@dft/modes';
+import { MIN_POSITION_DARTS, addDays, visitBreakdown, type VisitBreakdown, type VisitSpread } from '@dft/modes';
 import { useSettings } from '../../app/profile';
 import { modelOf, today } from '../../app/plan';
 import { dayOf, useSessions } from '../../app/progress';
@@ -29,24 +29,25 @@ export function Visits() {
       <div className="trend-filters">
         <Segmented value={period} options={[['all', 'All time'], ['30', 'Last 30 days'], ['7', 'Last 7 days']]} onChange={(v) => setPeriod(v as PeriodKey)} />
       </div>
-      <VisitScores b={b} />
+      <VisitScores title="Your scoring visits" v={b.visits} pointsByDart={b.pointsByDart} empty="No full visits in the scoring trainer in this period yet." />
+      <VisitScores title="Your X01 scoring visits" v={b.x01Visits} empty="No X01 visits above 170 in this period yet." />
       <DartsOfVisit b={b} />
     </div>
   );
 }
 
-function VisitScores({ b }: { b: VisitBreakdown }) {
-  const v = b.visits;
+/** A spread of visit scores; `pointsByDart` only where every dart goes at a scoring target. */
+function VisitScores({ title, v, pointsByDart, empty }: { title: string; v: VisitSpread | null; pointsByDart?: VisitBreakdown['pointsByDart']; empty: string }) {
   return (
-    <section className="card" aria-label="Your scoring visits">
-      <h2>Your scoring visits</h2>
-      {!v ? <p className="muted">No full visits in the scoring trainer in this period yet.</p> : (
+    <section className="card" aria-label={title}>
+      <h2>{title}</h2>
+      {!v ? <p className="muted">{empty}</p> : (
         <>
           <p className="small">
             Average <strong>{v.mean.toFixed(1)}</strong> · half your visits score <strong>{v.median}</strong> or more · most land within <strong>±{Math.round(v.sd)}</strong> of the average ({v.n} visits).
           </p>
           {/* Bars scaled to the most common band, so the shape of your spread is easy to see. */}
-          <table className="band-table" aria-label="Visit scores">
+          <table className="band-table" aria-label={pointsByDart ? 'Visit scores' : 'X01 visit scores'}>
             <thead><tr><th scope="col">Visit</th><th scope="col"><span className="sr-only">Share</span></th><th scope="col">Share</th><th scope="col">Visits</th></tr></thead>
             <tbody>
               {v.bands.map((band) => (
@@ -59,9 +60,9 @@ function VisitScores({ b }: { b: VisitBreakdown }) {
               ))}
             </tbody>
           </table>
-          {b.pointsByDart.every((p) => p !== null) && (
-            <p className="small">Points per dart: {b.pointsByDart.map((p, i) => `${ORD[i]} ${p!.toFixed(1)}`).join(' · ')}.
-              {b.pointsByDart[2]! < b.pointsByDart[0]! - 3 && ' Your third dart scores less: a blocked bed? Switch to T19 when the T20 is covered.'}
+          {pointsByDart?.every((p) => p !== null) && (
+            <p className="small">Points per dart: {pointsByDart.map((p, i) => `${ORD[i]} ${p!.toFixed(1)}`).join(' · ')}.
+              {pointsByDart[2]! < pointsByDart[0]! - 3 && ' Your third dart scores less: a blocked bed? Switch to T19 when the T20 is covered.'}
             </p>
           )}
         </>

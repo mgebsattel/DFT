@@ -395,6 +395,13 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .aim-row .chip { font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid var(--accent); }
 .aim-row .chip.own { background: var(--accent); color: #0f1714; }
 .aim-row .grow { flex: 1; align-items: center; }
+/* Phone: "Change aim" shares the plan's lines, so the pad stays where it was. */
+@media (max-width: 480px) {
+  .aim-panel.compact { flex-direction: row; align-items: center; gap: 0.6rem; padding: 0.5rem 0.7rem; }
+  .aim-panel.compact .aim-panel-row { display: contents; }
+  .aim-panel.compact .aim-panel-row + .aim-row { padding: 0; border-top: 0; }
+  .aim-panel.compact .aim-ask { display: none; }
+}
 
 /* Decision tree */
 .tree-routes { flex-wrap: wrap; gap: 0.35rem; }
@@ -429,7 +436,7 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 
 /* Phase 35: finish duel. The rows keep their height, so the input doesn't move when the turn changes. */
 .duel-visit { min-height: 3.4rem; }
-.duel-plan { min-height: 4rem; }
+.duel-plan { min-height: 7.6rem; }
 @media (max-width: 480px) { .duel-plan { min-height: 6rem; align-content: center; } }
 
 /* Phase 9: 121 ladder */

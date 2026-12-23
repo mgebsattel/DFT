@@ -6,6 +6,7 @@ import {
   type AroundTheClockConfig, type Bobs27Config, type CricketConfig, type X01Config, type X01Hint, type X01State,
 } from '@dft/modes';
 import { DartInput } from '../../components/DartInput';
+import { AimRow, useOwnAim } from '../../components/AimRow';
 import { TotalPad } from '../../components/TotalPad';
 import { Stepper } from '../../components/Stepper';
 import { SessionThrows } from '../../components/ThrowReport';
@@ -287,43 +288,6 @@ function useHint(state: X01State | null): X01Hint | null | 'pending' {
   return hint;
 }
 
-/**
- * What you aimed at for the next dart: the suggestion unless you change it. "Change aim" makes the next pad or
- * board input name the aim instead of a landing; your last own aim stays one tap away.
- */
-/**
- * What the next dart is aimed at. It sits in the hint box under the route: there the suggestion is already shown, so
- * only your own aim gets a chip (`inHint`). Without hints it is its own box and names the suggestion too.
- */
-function AimRow(p: { aim?: string; own: boolean; suggested?: string; lastOwn: string | null; picking: boolean; inHint: boolean; onPick(): void; onCancel(): void; onUse(aim: string): void }) {
-  const repeat = p.inHint && !p.own && !!p.aim && p.aim === p.suggested;
-  return (
-    <div className={`aim-row ${p.inHint ? '' : 'plan'}`} role="group" aria-label="Aimed at">
-      {p.picking ? (
-        <div className="row spread grow" role="status" aria-label="Pick your aim">
-          <span className="small">Tap the target you went for</span>
-          <button type="button" className="ghost small" onClick={p.onCancel}>Cancel</button>
-        </div>
-      ) : (
-        <>
-          {repeat ? <span className="muted small">Went for something else?</span> : (
-            <>
-              <span className="muted small">{p.own ? 'Your aim' : 'Aimed at'}</span>
-              {p.aim ? <span className={`chip ${p.own ? 'own' : ''}`}>{p.aim}</span> : <span className="muted small">…</span>}
-              {!p.own && p.aim && <span className="muted small">suggested</span>}
-            </>
-          )}
-          {p.lastOwn && p.lastOwn !== p.aim && (
-            <button type="button" className="ghost small" aria-label={`Aim ${p.lastOwn}`} onClick={() => p.onUse(p.lastOwn!)}>{p.lastOwn}</button>
-          )}
-          {p.own && p.suggested && <button type="button" className="ghost small" onClick={() => p.onUse(p.suggested!)}>Use {p.suggested}</button>}
-          <button type="button" className="small" onClick={p.onPick}>Change aim</button>
-        </>
-      )}
-    </div>
-  );
-}
-
 /** After an X01 game: what your aims cost compared with the best aim for your scatter. */
 function ChoiceReport({ session }: { session: { modeId: string; config: unknown; events: readonly unknown[]; seat?: number } }) {
   const [settings] = useSettings();
@@ -355,19 +319,10 @@ function X01Screen({ id }: { id: string }) {
   const entry = settings?.x01Entry ?? 'darts';
   // The aim stored with each dart: the suggestion, unless you say you went for something else.
   const suggested = hint && hint !== 'pending' && hint.kind !== 'score' ? hint.route[0] : undefined;
-  const [ownAim, setOwnAim] = useState<string | null>(null);
-  const [lastOwn, setLastOwn] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
-  const aim = ownAim ?? suggested;
+  const own = useOwnAim(suggested);
   function throwDart(hit: string, at?: { x: number; y: number }) {
-    if (picking) {
-      // This input names the aim, not a landing.
-      if (hit !== 'Miss') { setOwnAim(hit === suggested ? null : hit); if (hit !== suggested) setLastOwn(hit); }
-      setPicking(false);
-      return;
-    }
-    dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(aim ? { aim } : {}), ...(ownAim && ownAim !== suggested ? { ownAim: true } : {}) });
-    setOwnAim(null);
+    const dart = own.take(hit, at);
+    if (dart) dispatch({ type: 'dart', ...dart });
   }
   const game = state?.config;
   // Your own model too: the suggestion is computed with hints off as well (default aim).
@@ -409,10 +364,10 @@ function X01Screen({ id }: { id: string }) {
       )}
       <DartInput
         disabled={botTurn}
-        aim={picking}
-        {...(aim ? { target: aim } : {})}
+        aim={own.picking}
+        {...(own.aim ? { target: own.aim } : {})}
         onDart={throwDart}
-        onUndo={canUndo && !botTurn ? () => { setOwnAim(null); setPicking(false); undo(); } : undefined}
+        onUndo={canUndo && !botTurn ? () => { own.reset(); undo(); } : undefined}
       />
     </>
   );
@@ -460,12 +415,7 @@ function X01Screen({ id }: { id: string }) {
                 </div>
               ))}
               {showAim && (
-                <AimRow
-                  aim={aim} own={!!ownAim} suggested={suggested} lastOwn={lastOwn} picking={picking}
-                  inHint={showHint && !!hint && hint !== 'pending' && hint.kind !== 'score'}
-                  onPick={() => setPicking(true)} onCancel={() => setPicking(false)}
-                  onUse={(a) => { setOwnAim(a === suggested ? null : a); setPicking(false); }}
-                />
+                <AimRow {...own.row} inHint={showHint && !!hint && hint !== 'pending' && hint.kind !== 'score'} />
               )}
             </div>
           )}

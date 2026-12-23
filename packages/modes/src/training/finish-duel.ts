@@ -29,7 +29,7 @@ export interface FinishDuelConfig extends Pick<CheckoutDrillConfig, 'favouriteDo
 }
 
 export type FinishDuelEvent =
-  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at. */ readonly aim?: string; /** Thrown by the computer. */ readonly bot?: true }
+  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at. */ readonly aim?: string; /** You set the aim yourself, against the plan (phase 36). */ readonly ownAim?: boolean; /** Thrown by the computer. */ readonly bot?: true }
   | { readonly type: 'end' };
 
 export interface DuelVisit {

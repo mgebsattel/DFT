@@ -5,8 +5,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { bestScoringAims, gaussianModel, throwModelFor } from '@dft/core';
 import {
-  MIN_SCORING_VISITS, aroundTheClock, bobs27, doublesReport, replay, finishStats, oneTwentyOne, scoring, scoringSummary, trainingPlan,
-  type CheckoutDrillConfig, type DoublesReport, type DrillEvent, type PlanItem, type ScoringConfig, type ScoringEvent, type TrainingPlan,
+  MIN_SCORING_VISITS, aroundTheClock, bobs27, doublesReport, replay, oneTwentyOne, scoring, scoringSummary, trainingPlan,
+  type DoublesReport, type PlanItem, type ScoringConfig, type ScoringEvent, type TrainingPlan,
 } from '@dft/modes';
 import type { SessionRecord, Settings } from '@dft/storage';
 import { useRepos } from './repos';
@@ -15,13 +15,14 @@ import { useProfiles } from './profiles';
 import { strategyConfig, useSettings } from './profile';
 import { startDrill } from '../features/checkout-trainer/start';
 import { startGame } from '../features/games/session';
+import { loadBoardFinishes } from '../features/stats/load';
 
 const replayScoring = (config: ScoringConfig, events: readonly ScoringEvent[]) => replay(scoring, config, events);
 
 export const planKey = (profileId: string) => `dft.plan.${profileId}`;
 
 /** Bump when the plan gains or loses items: a plan stored today with an older version is made again. */
-const PLAN_VERSION = 3;
+const PLAN_VERSION = 4;
 
 interface StoredPlan extends TrainingPlan {
   readonly version?: number;
@@ -62,12 +63,13 @@ export function usePlan() {
   const [plan, setPlan] = useState<StoredPlan | null>(null);
   useEffect(() => { void repos.sessions.list().then(setRows); }, [repos]);
 
-  const generate = useCallback((list: readonly SessionRecord[], s: Settings): StoredPlan => {
-    const drills = list.filter((r) => r.modeId === 'checkout-drill').map((r) => ({ config: r.config as CheckoutDrillConfig, events: r.events as DrillEvent[] }));
+  const generate = useCallback(async (list: readonly SessionRecord[], s: Settings): Promise<StoredPlan> => {
     const ladderHighs = list
       .filter((r) => r.modeId === oneTwentyOne.id && r.finished && typeof (r.summary as { highest?: unknown } | null)?.highest === 'number')
       .sort((a, b) => a.createdAt - b.createdAt)
       .map((r) => (r.summary as { highest: number }).highest);
+    // If the analysis can't run, the plan still comes, with the everyday finishes.
+    const finishes = await loadBoardFinishes(list, s).catch((e: unknown) => { console.error('Your weakest finishes could not be worked out', e); return {}; });
     const model = modelOf(s);
     const averages = list
       .filter((r) => r.modeId === scoring.id)
@@ -76,7 +78,7 @@ export function usePlan() {
       .filter((x) => x.rounds >= MIN_SCORING_VISITS && x.average !== null)
       .map((x) => x.average!);
     const p = trainingPlan({
-      doubles: doublesReport(list, model), finishes: finishStats(drills, { style: 'board' }), ladderHighs, date: today(), outRule: s.outRule ?? 'double',
+      doubles: doublesReport(list, model), finishes, ladderHighs, date: today(), outRule: s.outRule ?? 'double',
       scoring: { aims: bestScoringAims(model), averages },
     });
     return { ...p, version: PLAN_VERSION, started: {} };
@@ -86,14 +88,19 @@ export function usePlan() {
     if (!rows || !settings) return;
     const stored = read(active.id);
     if (stored && stored.date === today() && stored.version === PLAN_VERSION) { setPlan(stored); return; }
-    let fresh = generate(rows, settings);
-    // Made again after an update: keep what was already started today.
-    if (stored && stored.date === today()) {
-      const ids = new Set(fresh.items.map((i) => i.id as string));
-      fresh = { ...fresh, started: Object.fromEntries(Object.entries(stored.started).filter(([id]) => ids.has(id))) };
-    }
-    write(active.id, fresh);
-    setPlan(fresh);
+    let live = true;
+    void generate(rows, settings).then((made) => {
+      if (!live) return;
+      let fresh = made;
+      // Made again after an update: keep what was already started today.
+      if (stored && stored.date === today()) {
+        const ids = new Set(fresh.items.map((i) => i.id as string));
+        fresh = { ...fresh, started: Object.fromEntries(Object.entries(stored.started).filter(([id]) => ids.has(id))) };
+      }
+      write(active.id, fresh);
+      setPlan(fresh);
+    }).catch((e: unknown) => console.error('Making your plan failed', e));
+    return () => { live = false; };
   }, [rows, settings, active.id, generate]);
 
   const stateOf = (item: PlanItem): ItemState => {
@@ -121,9 +128,9 @@ export function usePlan() {
     else record(await startGame(repos, oneTwentyOne, { ...st.config, ...strategyConfig(settings) }));
   }
 
-  function renew() {
+  async function renew() {
     if (!rows || !settings) return;
-    const fresh = generate(rows, settings);
+    const fresh = await generate(rows, settings);
     write(active.id, fresh);
     setPlan(fresh);
   }

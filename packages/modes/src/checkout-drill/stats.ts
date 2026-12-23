@@ -19,6 +19,8 @@ export interface FinishStat {
   readonly successes: number;
   /** successes / attempts */
   readonly rate: number;
+  /** Checkout rate your scatter predicts for these attempts (finishes at the board, phase 36); absent for quiz answers. */
+  readonly expected?: number;
   readonly quiz: Tally;
   readonly board: Tally;
 }
@@ -68,11 +70,22 @@ export function finishStats(sessions: readonly DrillSessionData[], o: { readonly
 export const smoothedRate = (s: Pick<FinishStat, 'attempts' | 'successes'> | undefined): number =>
   s ? (s.successes + 1) / (s.attempts + 2) : 0.5;
 
-/** Played finishes in a range, weakest first. */
+/**
+ * How weak a finish is, 0 to 1. Quiz answers: how often you get it wrong. At the board: the share of the checkouts your
+ * scatter predicts that you are missing, pulled toward 0 with one checkout, so a finish hardly anyone makes is never
+ * weak and two misses are not yet a verdict.
+ */
+export function finishWeakness(s: Pick<FinishStat, 'attempts' | 'successes' | 'expected'> | undefined): number {
+  if (s?.expected === undefined) return 1 - smoothedRate(s);
+  const due = s.attempts * s.expected;
+  return Math.max(0, (due - s.successes) / (due + 1));
+}
+
+/** Played finishes in a range, weakest first; at the board only those below what your scatter predicts. */
 export function weakestFinishes(stats: Record<number, FinishStat>, o: { min?: number; max?: number; limit?: number } = {}): FinishStat[] {
   return Object.values(stats)
-    .filter((s) => s.score >= (o.min ?? 2) && s.score <= (o.max ?? 170))
-    .sort((a, b) => smoothedRate(a) - smoothedRate(b) || b.attempts - a.attempts || a.score - b.score)
+    .filter((s) => s.score >= (o.min ?? 2) && s.score <= (o.max ?? 170) && (s.expected === undefined || finishWeakness(s) > 0))
+    .sort((a, b) => finishWeakness(b) - finishWeakness(a) || b.attempts - a.attempts || a.score - b.score)
     .slice(0, o.limit ?? Infinity);
 }
 
@@ -90,7 +103,7 @@ export function weaknessWeights(stats: Record<number, FinishStat>, pool: readonl
   const out: Record<number, number> = {};
   for (const n of pool) {
     const s = stats[n];
-    const weakness = 1 - smoothedRate(s);
+    const weakness = finishWeakness(s);
     out[n] = s ? Math.round((0.2 + 10 * weakness ** 2) * 100) / 100 : UNPLAYED_WEIGHT;
   }
   return out;

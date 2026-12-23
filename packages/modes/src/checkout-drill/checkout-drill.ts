@@ -68,7 +68,7 @@ export function strategyFrom(c: Omit<StrategyFields, 'favouriteDoubles'> & { fav
 
 /** Darts and routes are stored as labels ("T20", "D16", "Bull") so events serialise as plain JSON. */
 export type DrillEvent =
-  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at when it was thrown (phase 8). */ readonly aim?: string }
+  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at when it was thrown (phase 8). */ readonly aim?: string; /** You set the aim yourself, against the plan (phase 36). */ readonly ownAim?: boolean }
   | { readonly type: 'answer'; readonly route: readonly string[] }
   | { readonly type: 'skip' }
   | { readonly type: 'undo' };

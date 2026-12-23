@@ -6,6 +6,7 @@
 import { parseSegment, type ThrowModel } from '@dft/core';
 import { thrownDarts } from '../calibration';
 import { replay } from '../game-mode';
+import { scoringTotals } from './your-visits';
 import { scoring, type ScoringConfig, type ScoringEvent } from '../training/scoring';
 import type { DatedSession } from '../progress/progress';
 
@@ -31,9 +32,13 @@ export interface DartPosition {
   readonly expected: number | null;
 }
 
+export interface VisitSpread { readonly n: number; readonly bands: readonly VisitBand[]; readonly mean: number; readonly median: number; readonly sd: number }
+
 export interface VisitBreakdown {
   /** Full scoring-trainer visits; null when there are none. */
-  readonly visits: { readonly n: number; readonly bands: readonly VisitBand[]; readonly mean: number; readonly median: number; readonly sd: number } | null;
+  readonly visits: VisitSpread | null;
+  /** X01 visits that start above 170 (phase 36); null when there are none. */
+  readonly x01Visits: VisitSpread | null;
   /** Scoring trainer: average points of the 1st, 2nd and 3rd dart. */
   readonly pointsByDart: readonly (number | null)[];
   /** Every aimed dart in every mode, by its place in the visit. */
@@ -48,36 +53,34 @@ export interface VisitOptions {
   readonly period?: { readonly from: string; readonly to: string } | null;
 }
 
+function spreadOf(totals: readonly number[]): VisitSpread | null {
+  if (!totals.length) return null;
+  const m = totals.reduce((a, b) => a + b, 0) / totals.length;
+  const sorted = [...totals].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return {
+    n: totals.length,
+    bands: BANDS.map(([label, from, to]) => {
+      const count = totals.filter((t) => t >= from && t <= to).length;
+      return { label, from, to, count, share: count / totals.length };
+    }),
+    mean: m,
+    median: sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2,
+    sd: totals.length > 1 ? Math.sqrt(totals.reduce((a, t) => a + (t - m) ** 2, 0) / (totals.length - 1)) : 0,
+  };
+}
+
 export function visitBreakdown(sessions: readonly DatedSession[], o: VisitOptions): VisitBreakdown {
   const these = o.period ? sessions.filter((s) => { const d = o.dayOf(s.createdAt); return d >= o.period!.from && d <= o.period!.to; }) : sessions;
 
-  // Scoring trainer visits.
-  const totals: number[] = [];
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  // Points per dart: the scoring trainer only, where every dart goes at a scoring target.
   const points: number[][] = [[], [], []];
   for (const s of these) {
     if (s.modeId !== scoring.id) continue;
     for (const v of replay(scoring, s.config as ScoringConfig, s.events as ScoringEvent[]).visits) {
-      if (v.darts.length !== 3) continue;
-      totals.push(v.total);
-      v.darts.forEach((d, i) => points[i]!.push(d.points));
+      if (v.darts.length === 3) v.darts.forEach((d, i) => points[i]!.push(d.points));
     }
-  }
-  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  let visits: VisitBreakdown['visits'] = null;
-  if (totals.length) {
-    const m = mean(totals);
-    const sorted = [...totals].sort((a, b) => a - b);
-    const mid = sorted.length >> 1;
-    visits = {
-      n: totals.length,
-      bands: BANDS.map(([label, from, to]) => {
-        const count = totals.filter((t) => t >= from && t <= to).length;
-        return { label, from, to, count, share: count / totals.length };
-      }),
-      mean: m,
-      median: sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2,
-      sd: totals.length > 1 ? Math.sqrt(totals.reduce((a, t) => a + (t - m) ** 2, 0) / (totals.length - 1)) : 0,
-    };
   }
 
   // Every aimed dart, by place in the visit, against prediction.
@@ -108,7 +111,8 @@ export function visitBreakdown(sessions: readonly DatedSession[], o: VisitOption
   const verdict = !enough || z === null ? 'few' : z <= -VISIT_Z ? 'fades' : z >= VISIT_Z ? 'improves' : 'steady';
 
   return {
-    visits,
+    visits: spreadOf(scoringTotals(these, 'scoring')),
+    x01Visits: spreadOf(scoringTotals(these, 'x01')),
     pointsByDart: points.map((p) => (p.length ? mean(p) : null)),
     byDart,
     fade: { change, z, verdict },

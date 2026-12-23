@@ -48,7 +48,7 @@ export function Trends() {
   return (
     <div className="page trends-page">
       <h1>Trends</h1>
-      <p className="muted">One point per week. Weeks need {30} darts for a scoring or doubles point and 5 finishes for a checkout point. Tap a week to see it in every chart. <a href="#/compare">Compare two periods →</a></p>
+      <p className="muted">One point per week. Weeks need {30} darts for a scoring or doubles point and 5 finishes for a checkout point. X01 scoring: visits that start above 170. Tap a week to see it in every chart. <a href="#/compare">Compare two periods →</a></p>
       <div className="trend-filters">
         <Segmented value={span} options={[['12', '12 weeks'], ['26', '6 months'], ['52', '1 year']]} onChange={(v) => setSpan(v as Span)} />
         <Segmented value={view} options={[['charts', 'Charts'], ['table', 'Table']]} onChange={(v) => setView(v as 'charts' | 'table')} />
@@ -59,6 +59,7 @@ export function Trends() {
           <>
             <TrendChart {...common} title="Training days" kind="bars" values={weeks.map((w) => w.days)} format={(v) => `${v} day${v === 1 ? '' : 's'}`} axis={(v) => String(Math.round(v))} fixed={[0, 7]} goal={daysGoal} goalText={(g) => `Goal ${g}`} weekButtons />
             <TrendChart {...common} title="Scoring average" values={weeks.map((w) => w.scoring?.average ?? null)} format={(v) => v.toFixed(1)} axis={(v) => String(Math.round(v))} empty="No week with 30 darts in the scoring trainer yet."  goal={scoringGoal} goalText={(g) => `Goal ${g}`} />
+            <TrendChart {...common} title="X01 scoring" values={weeks.map((w) => w.x01Scoring?.average ?? null)} format={(v) => v.toFixed(1)} axis={(v) => String(Math.round(v))} empty="No week with 30 X01 darts above 170 yet." />
             <TrendChart {...common} title="Doubles hit rate" values={weeks.map((w) => w.doubles?.rate ?? null)} format={pct} empty="No week with 30 darts at doubles yet."  fixed={[0, null]} goal={doublesGoal} goalText={(g) => `Goal ${pct(g)}`} />
             <TrendChart
               {...common} title="Checkout rate" values={weeks.map((w) => w.checkout?.rate ?? null)} format={pct} empty="No week with 5 finishes at the board yet."  fixed={[0, null]}
@@ -234,6 +235,7 @@ function WeekDetail({ week: w, sessions }: { week: TrendWeek; sessions: readonly
       <p>{w.days} day{w.days === 1 ? '' : 's'} trained{modes.length ? `: ${modes.join(', ')}` : ''}.</p>
       <dl className="trend-dl">
         <dt>Scoring average</dt><dd>{w.scoring ? (w.scoring.average !== null ? `${w.scoring.average.toFixed(1)} (${w.scoring.darts} darts)` : `${w.scoring.darts} darts, too few`) : '–'}</dd>
+        <dt>X01 scoring</dt><dd>{w.x01Scoring ? (w.x01Scoring.average !== null ? `${w.x01Scoring.average.toFixed(1)} (${w.x01Scoring.darts} darts)` : `${w.x01Scoring.darts} darts, too few`) : '–'}</dd>
         <dt>Doubles</dt><dd>{w.doubles ? (w.doubles.rate !== null ? `${pct(w.doubles.rate)} of ${w.doubles.darts} darts` : `${w.doubles.darts} darts, too few`) : '–'}</dd>
         <dt>Checkouts</dt><dd>{w.checkout ? <>{w.checkout.checkouts} of {w.checkout.visits}{w.checkout.rate !== null && w.checkout.expected !== null ? ` (${pct(w.checkout.rate)}; your scatter ${pct(w.checkout.expected)})` : ', too few'}</> : '–'}</dd>
         <dt>121 high</dt><dd>{w.ladder ?? '–'}</dd>
@@ -246,13 +248,14 @@ function TrendTable({ weeks, onSel }: { weeks: readonly TrendWeek[]; onSel: (i: 
   return (
     <div className="table-scroll">
       <table className="trend-table" aria-label="Trends by week">
-        <thead><tr><th>Week</th><th>Days</th><th>Scoring</th><th>Doubles</th><th>Checkout</th><th>121</th></tr></thead>
+        <thead><tr><th>Week</th><th>Days</th><th>Scoring</th><th>X01</th><th>Doubles</th><th>Checkout</th><th>121</th></tr></thead>
         <tbody>
           {weeks.map((w, i) => ({ w, i })).reverse().map(({ w, i }) => (
             <tr key={w.week}>
               <td><button type="button" className="link" onClick={() => onSel(i)}>{dayMonth(w.week)}</button></td>
               <td>{w.days}</td>
               <td>{w.scoring?.average?.toFixed(1) ?? '–'}</td>
+              <td>{w.x01Scoring?.average?.toFixed(1) ?? '–'}</td>
               <td>{w.doubles?.rate != null ? pct(w.doubles.rate) : '–'}</td>
               <td>{w.checkout?.rate != null ? `${pct(w.checkout.rate)} (${pct(w.checkout.expected!)})` : '–'}</td>
               <td>{w.ladder ?? '–'}</td>

@@ -1,16 +1,18 @@
 import { strategyPreview, throwModelFor, type StrategyPreview, type StrategyPreviewInput, type ThrowSpec } from '@dft/core';
-import { computeInsights, finishMap, type FinishCell, type InsightOptions, type Insights, type InsightSession, type StoredSession } from '@dft/modes';
+import { boardFinishStats, computeInsights, finishMap, type FinishCell, type FinishStat, type InsightOptions, type Insights, type InsightSession, type StoredSession } from '@dft/modes';
 
 /** The analyses too slow for the main thread. Arguments and results are plain data (they are posted to a worker). */
 export interface Tasks {
   insights(a: { sessions: readonly InsightSession[]; options: InsightOptions }): Insights;
   finishMap(a: { sessions: readonly StoredSession[]; sigma: number; spec: ThrowSpec | null }): FinishCell[];
+  boardFinishStats(a: { sessions: readonly StoredSession[]; sigma: number; spec: ThrowSpec | null }): Record<number, FinishStat>;
   strategyPreview(a: StrategyPreviewInput): StrategyPreview;
 }
 
 export const TASKS: Tasks = {
   insights: ({ sessions, options }) => computeInsights(sessions, options),
   finishMap: ({ sessions, sigma, spec }) => finishMap(sessions, throwModelFor({ throwSigma: sigma, throwSpec: spec })!),
+  boardFinishStats: ({ sessions, sigma, spec }) => boardFinishStats(sessions, throwModelFor({ throwSigma: sigma, throwSpec: spec })!),
   strategyPreview,
 };
 

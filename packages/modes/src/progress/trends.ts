@@ -5,6 +5,7 @@
 import type { ThrowModel } from '@dft/core';
 import { doublesReport } from '../analysis/doubles';
 import { finishMap, mapRange } from '../analysis/finishes';
+import { scoringTotals } from '../analysis/your-visits';
 import { replay } from '../game-mode';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from '../training/one-twenty-one';
 import { scoring, scoringSummary, type ScoringConfig, type ScoringEvent } from '../training/scoring';
@@ -24,9 +25,11 @@ export interface TrendWeek {
   readonly sessions: readonly string[];
   /** Scoring-trainer three-dart average (null below MIN_TREND_DARTS); null when there were no scoring darts. */
   readonly scoring: { readonly average: number | null; readonly darts: number } | null;
+  /** X01 three-dart average over visits that start above 170 (phase 36), same rule; null when there were none. */
+  readonly x01Scoring: { readonly average: number | null; readonly darts: number } | null;
   /** Hit rate on darts aimed at doubles, every mode. */
   readonly doubles: { readonly rate: number | null; readonly darts: number } | null;
-  /** One-visit checkouts at the board (trainer, X01, 121) and what your scatter predicts for the same finishes. */
+  /** One-visit checkouts at the board (trainer, X01, 121, duel) and what your scatter predicts for the same finishes. */
   readonly checkout: { readonly visits: number; readonly checkouts: number; readonly rate: number | null; readonly expected: number | null } | null;
   /** Highest 121 target checked out that week. */
   readonly ladder: number | null;
@@ -65,6 +68,8 @@ export function weeklyTrends(sessions: readonly DatedSession[], o: TrendOptions)
       scoringDarts += darts;
     }
 
+    const x = scoringTotals(these, 'x01');
+    const x01Darts = 3 * x.length;
     const d = doublesReport(these, o.model);
     const range = mapRange(finishMap(these, o.model), 2, 170);
 
@@ -81,6 +86,7 @@ export function weeklyTrends(sessions: readonly DatedSession[], o: TrendOptions)
       days: dayCount,
       sessions: these.map((s) => s.id),
       scoring: scoringDarts ? { average: scoringDarts >= MIN_TREND_DARTS ? Math.round((points / scoringDarts) * 3 * 10) / 10 : null, darts: scoringDarts } : null,
+      x01Scoring: x01Darts ? { average: x01Darts >= MIN_TREND_DARTS ? Math.round((x.reduce((a, b) => a + b, 0) / x.length) * 10) / 10 : null, darts: x01Darts } : null,
       doubles: d.darts ? { rate: d.darts >= MIN_TREND_DARTS ? d.rate : null, darts: d.darts } : null,
       checkout: range.visits
         ? {

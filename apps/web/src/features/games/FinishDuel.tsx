@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { SKILL_LEVELS, gaussianModel } from '@dft/core';
 import { duelBotDart, duelFinishes, finishDuel, strategyOptions, undoCount, type DuelPlayer, type DuelRound, type FinishDuelConfig } from '@dft/modes';
 import type { Settings } from '@dft/storage';
+import { AimRow, useOwnAim } from '../../components/AimRow';
 import { DartInput } from '../../components/DartInput';
 import { NewBests } from '../../components/NewBests';
 import { PlayArea } from '../../components/PlayArea';
@@ -111,6 +112,8 @@ export function FinishDuelScreen({ id }: { id: string }) {
     const hit = state && duelBotDart(state);
     if (hit) dispatch({ type: 'dart', hit, bot: true });
   });
+  const plan = state ? finishDuel.plan(state) : null;
+  const own = useOwnAim(plan?.[0]);
   if (session === undefined) return <div className="page"><p className="muted">Loading…</p></div>;
   if (!session || !state || !cfg) return <div className="page"><p>This game doesn't exist anymore.</p></div>;
 
@@ -161,7 +164,6 @@ export function FinishDuelScreen({ id }: { id: string }) {
     );
   }
 
-  const plan = finishDuel.plan(state);
   const explanation = why || tree ? finishDuel.explainCurrent(state) : null;
   const last = state.history.at(-1);
   // Until a side has thrown in its visit, show the visit it threw before.
@@ -176,9 +178,10 @@ export function FinishDuelScreen({ id }: { id: string }) {
         input={(
           <DartInput
             disabled={botTurn}
-            {...(plan?.[0] ? { target: plan[0] } : {})}
-            onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })}
-            onUndo={undos && !botTurn ? () => dispatch(...Array.from({ length: undos }, () => ({ type: 'undo' as const }))) : undefined}
+            aim={own.picking}
+            {...(own.aim ? { target: own.aim } : {})}
+            onDart={(hit, at) => { const dart = own.take(hit, at); if (dart) dispatch({ type: 'dart', ...dart }); }}
+            onUndo={undos && !botTurn ? () => { own.reset(); dispatch(...Array.from({ length: undos }, () => ({ type: 'undo' as const }))); } : undefined}
           />
         )}
         after={<div className="row actions"><button className="ghost" onClick={() => dispatch({ type: 'end' })}>End duel</button></div>}
@@ -197,7 +200,8 @@ export function FinishDuelScreen({ id }: { id: string }) {
           <span className="muted small">{shown.player === 0 ? 'You' : 'Computer'}{shown.bust ? ' · bust' : ''}</span>
           <RouteChips route={shown.darts} size="sm" placeholder="–" />
         </div>
-        <div className="plan duel-plan">
+        <div className="plan aim-panel compact duel-plan">
+          <div className="aim-panel-row">
           <span className="muted small">{botTurn ? 'The computer is throwing' : turn.thrown.length ? 'New plan' : 'Your plan'}</span>
           {!botTurn && (
             <>
@@ -206,6 +210,8 @@ export function FinishDuelScreen({ id }: { id: string }) {
               <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
             </>
           )}
+          </div>
+          {!botTurn && <AimRow {...own.row} inHint />}
         </div>
         {why && explanation && <RouteExplainer explanation={explanation} />}
         {why && !botTurn && !explanation && <p className="muted small">No finish with the darts left in this visit: leave a good one for the next.</p>}

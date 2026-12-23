@@ -107,7 +107,7 @@ function Body({ d }: { d: InsightsData }) {
           <tbody>{d.finishing.ranges.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.visits}</td><td>{pct(r.rate)}</td></tr>)}</tbody>
         </table>
         <p className="muted small">
-          Darts at a double per checkout: {num(d.finishing.dartsPerCheckout)} · bogey leaves: {d.finishing.bogeyLeaves}
+          Every finish you threw at the board: trainer, X01, 121 and duels. In X01, darts at a double per checkout: {num(d.finishing.dartsPerCheckout)} · bogey leaves: {d.finishing.bogeyLeaves}
           {d.finishing.bogeyRate !== null ? ` (${pct(d.finishing.bogeyRate)} of visits that ended on 170 or less)` : ''}
         </p>
       </section>

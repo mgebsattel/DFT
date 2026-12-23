@@ -22,7 +22,7 @@ export interface OneTwentyOneConfig extends Pick<CheckoutDrillConfig, 'favourite
 }
 
 export type OneTwentyOneEvent =
-  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at (stored by the app). */ readonly aim?: string }
+  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at (stored by the app). */ readonly aim?: string; /** You set the aim yourself, against the plan (phase 36). */ readonly ownAim?: boolean }
   /** Stop an open-ended game (or early). */
   | { readonly type: 'end' };
 

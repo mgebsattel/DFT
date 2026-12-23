@@ -6,6 +6,7 @@ import {
 } from '@dft/modes';
 import { newSessionId, type SessionRecord } from '@dft/storage';
 import { DartPad } from '../../components/DartPad';
+import { AimRow, useOwnAim } from '../../components/AimRow';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
 import { SetupAdvicePanel } from '../../components/SetupAdvicePanel';
@@ -153,8 +154,16 @@ export function SetupScreen({ id }: { id: string }) {
 function BoardSetup({ state, why, setWhy, dispatch }: { state: SetupDrillState; why: boolean; setWhy(v: boolean): void; dispatch(e: SetupEvent): void }) {
   const cur = state.current!;
   const advice = setupDrill.adviceNow(state)!;
+  const own = useOwnAim(advice.aims[0] && label(advice.aims[0]));
   return (
-    <PlayArea input={<DartInput {...(advice.aims[0] ? { target: label(advice.aims[0]) } : {})} onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(advice.aims[0] ? { aim: label(advice.aims[0]) } : {}) })} onUndo={cur.thrown.length ? () => dispatch({ type: 'undo' }) : undefined} />}>
+    <PlayArea input={(
+      <DartInput
+        aim={own.picking}
+        {...(own.aim ? { target: own.aim } : {})}
+        onDart={(hit, at) => { const dart = own.take(hit, at); if (dart) dispatch({ type: 'dart', ...dart }); }}
+        onUndo={cur.thrown.length ? () => { own.reset(); dispatch({ type: 'undo' }); } : undefined}
+      />
+    )}>
       <div className="target">
         {cur.remaining !== cur.start && <div className="muted small">from {cur.start}</div>}
         <div className="target-score" aria-label="Remaining">{cur.remaining}</div>
@@ -163,11 +172,14 @@ function BoardSetup({ state, why, setWhy, dispatch }: { state: SetupDrillState; 
         </div>
         {cur.thrown.length > 0 && <div className="thrown"><RouteChips route={cur.thrown} size="sm" /></div>}
       </div>
-      <div className="plan">
+      <div className="plan aim-panel compact">
+        <div className="aim-panel-row">
         <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
         <RouteChips route={advice.aims.map(label)} />
         <span className="muted small">{advice.leave === 0 ? '→ out' : `→ ${advice.leave}`}</span>
         <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
+        </div>
+        <AimRow {...own.row} inHint />
       </div>
       {why && <SetupAdvicePanel advice={advice} />}
     </PlayArea>

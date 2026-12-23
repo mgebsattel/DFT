@@ -305,6 +305,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **33 – Tablet landscape layout** ✅ | On an iPad in landscape (and on computers) games show scores and hints on the left and the input on the right, without scrolling; the other pages use two or three columns; phones unchanged |
 | **34 – Screen stays on, camera reconnects** ✅ | The screen doesn't dim or lock during a game or drill; a lost camera scorer connection comes back by itself, with a note to check the visit; `apps/web` declares React |
 | **35 – Finish duel** ✅ | You and the computer race to check out the same finish, three darts at a time; first to 1, 3, 5 or 10 rounds; the computer at your own level or Pro to Beginner |
+| **36 – Every game counts, with the right aim** ✅ | X01, 121 and duels count in Insights, Your finishes, weakest-first drills and the training plan, judged against your scatter; X01 scoring has its own line in Trends, Compare and Visits; "Change aim" in every board mode |
 
 ## 13. Key design decisions (summary)
 
@@ -1143,3 +1144,18 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Screen.** The input stays mounted during the computer's turn (disabled), so camera input keeps its visit; the result of a round is a line above the scores. The rows keep their height, so the buttons don't move when the turn changes.
 - **Checked in the browser:** a whole duel, reopening one from History, and X01 against the computer with undo; 1024×650 and phone width, no console errors. Not checked: camera input in a duel, a real iPad or phone.
 - **Specs.** `tests/roadmap/phase-35-duel.test.ts` and `apps/web/test/phase-35-ui.test.tsx`.
+
+## 51. Phase 36 status (2026-12-23)
+
+**Every game counts, with the right aim.** Before, each analysis chose its own modes: 121 and duels were missing in Insights, and "weakest finishes" and the training plan saw the checkout trainer only.
+
+- **One source: `yourVisits(session)`** (`packages/modes/src/analysis/your-visits.ts`, cached per session). It lists your complete visits at a real board with their start, result, out rule and points. The finish map, Insights' finishing ranges, `boardFinishStats` and `scoringTotals` read it. A new mode with visits adds its case there. Kept out on purpose: computer and opponent darts, simulated darts, quiz answers and finishes in 6 or 9 darts.
+- **Your finishes at the board** (`boardFinishStats`): every mode, each visit with the checkout rate your scatter predicts for its out rule and darts (`FinishStat.expected`).
+- **Weak means below your scatter** (`finishWeakness`): the share of the predicted checkouts you are missing, pulled toward 0 with one checkout. Raw rates would call 170 your weakest finish after a few X01 legs. Stats, weakest-first drills at the board, the training plan and practice from the finish map all use it. Quiz answers are still judged by how often they are right.
+- **X01 scoring** (`scoringTotals`): visits that start above 170, without those in which you were still getting in (double or master in). It is a separate line in Trends, row in Compare and card in Visits. The scoring trainer's average and the weekly goal are unchanged.
+- **Your own aim** (`components/AimRow.tsx`: `useOwnAim`, `AimRow`): "Change aim" as in X01, now also in the checkout trainer at the board, 121, the finish duel and the set-up trainer. The dart stores `aim` and `ownAim: true`. A hidden plan isn't named. Any screen that suggests an aim must use this hook: a wrong stored aim can't be repaired later.
+- **Older sessions** count at once, since everything is replayed. Their aims stay as stored.
+- **Speed.** Solving every finish takes about 0.6 s per out rule on a Mac, so `boardFinishStats` runs in the analysis worker.
+- **Checked in the browser:** changing the aim in a duel, with the computer's turn after it, at phone width (the row shares the plan's lines there) and 1024×650; the other three modes' screens; Stats, Trends, Visits, Compare, Insights and the training plan with 24 generated X01 legs. Not checked: a real iPad or phone, camera input with an own aim.
+- **Known limit:** the finish map judges trainer rounds with 1 or 2 darts against a full visit of 3.
+- **Specs.** `tests/roadmap/phase-36-every-game.test.ts` and `apps/web/test/phase-36-ui.test.tsx`.

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { bestRoute, canFinish, finishPool, label } from '@dft/core';
-import { deviations, finishStats, smoothedRate, weakestFinishes, weakestOnlyWeights, type CheckoutDrillConfig } from '@dft/modes';
+import { deviations, finishStats, smoothedRate, weakestFinishes, weakestOnlyWeights, type FinishStat } from '@dft/modes';
 import { DEFAULT_SETTINGS } from '@dft/storage';
 import { RouteChips } from '../../components/RouteChips';
 import { profileFromSettings, useSettings } from '../../app/profile';
@@ -8,7 +8,8 @@ import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 import { startDrill } from '../checkout-trainer/start';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
-import { useDrillSessions } from './load';
+import { useSessions } from '../../app/progress';
+import { drillSessions, loadBoardFinishes } from './load';
 import { GamesDashboard } from './GamesDashboard';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -18,15 +19,26 @@ const points = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function Stats() {
   const repos = useRepos();
-  const sessions = useDrillSessions();
+  const rows = useSessions();
+  const sessions = useMemo(() => (rows ? drillSessions(rows) : null), [rows]);
   const [settings] = useSettings();
   // Thrown at the board and quiz answers are kept apart: knowing a route isn't checking it out.
   const [view, setView] = useState<'board' | 'quiz'>('board');
-  const both = useMemo(() => (sessions ? { board: finishStats(sessions, { style: 'board' }), quiz: finishStats(sessions, { style: 'quiz' }) } : null), [sessions]);
+  // At the board every game counts (phase 36), judged against your scatter.
+  const [board, setBoard] = useState<Record<number, FinishStat> | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  useEffect(() => {
+    if (!rows || !settings) return;
+    let live = true;
+    loadBoardFinishes(rows, settings).then((b) => { if (live) setBoard(b); }, (e: Error) => { if (live) setError(e); });
+    return () => { live = false; };
+  }, [rows, settings?.throwSigma, JSON.stringify(settings?.throwSpec ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const both = useMemo(() => (sessions && board ? { board, quiz: finishStats(sessions, { style: 'quiz' }) } : null), [sessions, board]);
   const stats = both?.[view] ?? null;
   const habits = useMemo(() => (sessions ? deviations(sessions) : []), [sessions]);
   const opts = { outRule: 'double' as const, profile: profileFromSettings(settings ?? DEFAULT_SETTINGS) };
 
+  if (error) throw error; // shown by the page's ErrorBoundary
   if (!stats || !both) return <div className="page"><p className="muted">Loading…</p></div>;
   const played = Object.values(stats);
   if (Object.keys(both.board).length + Object.keys(both.quiz).length === 0) {
@@ -73,26 +85,32 @@ export function Stats() {
       <div>
       {played.length === 0 ? (
         <p className="muted">{view === 'board'
-          ? 'No finishes thrown at the board yet: quiz answers and simulated checkouts don\'t count here. Play the checkout trainer at the board (enter your darts) and they show up here.'
+          ? 'No finishes thrown at the board yet: quiz answers and simulated checkouts don\'t count here. Play X01, 121, a finish duel or the checkout trainer at the board and they show up here.'
           : 'No quiz answers yet.'}</p>
       ) : (
         <>
+      {view === 'board' && <p className="muted small">From every game: the checkout trainer, X01, 121 and finish duels.</p>}
       <p className="muted">{played.length} different finishes · {points(total.ok)}/{total.a} {view === 'board' ? 'checked out' : 'right'} ({pct(total.ok / total.a)})</p>
 
       <section aria-label="Weakest finishes">
         <h2>Weakest finishes</h2>
+        {weakest.length === 0 ? (
+          <p className="muted small">None: you check out every finish you played at least as often as a player with your scatter.</p>
+        ) : (<>
         <ul className="weak-list">
           {weakest.map((s) => (
             <li key={s.score}>
               <a href={`#/explore/${s.score}`} className="weak-score">{s.score}</a>
               <span className="weak-rate">{points(s.successes)}/{s.attempts}</span>
+              {s.expected !== undefined && <span className="muted small">your scatter: {pct(s.expected)}</span>}
               <span className="meter wide"><span style={{ width: pct(s.rate) }} /></span>
               <RouteChips route={bestRoute(s.score, 3, opts)?.map(label) ?? null} size="sm" />
             </li>
           ))}
         </ul>
         <button className="primary" onClick={() => void trainWeakest()}>Train weakest finishes</button>
-        <p className="muted small">10 rounds from the finishes above {view === 'board' ? 'at the board' : 'as a quiz'}; the weakest come up most often.</p>
+        <p className="muted small">10 rounds from the finishes above {view === 'board' ? 'at the board' : 'as a quiz'}; the weakest come up most often.{view === 'board' && ' Weak means below what your scatter predicts.'}</p>
+        </>)}
       </section>
 
         </>
@@ -106,7 +124,9 @@ export function Stats() {
           {Array.from({ length: 169 }, (_, i) => i + 2).map((n) => {
             const s = stats[n];
             const bogey = !canFinish(n, 3);
-            const hue = s ? Math.round(smoothedRate(s) * 120) : null; // red → green
+            // Red → green. Quiz: how often you're right. Board: your checkouts against what your scatter predicts (yellow = as predicted).
+            const due = s?.expected === undefined ? 0 : s.attempts * s.expected;
+            const hue = !s ? null : Math.round(120 * (s.expected === undefined ? smoothedRate(s) : Math.min(1, (s.successes + 1) / (due + 1) / 2)));
             return (
               <a
                 key={n}
@@ -121,7 +141,7 @@ export function Stats() {
             );
           })}
         </div>
-        <p className="muted small">Colour = {view === 'board' ? 'checkout rate at the board' : 'quiz score'} (red weak, green strong); grey = {view === 'board' ? 'not thrown yet' : 'not asked yet'}; faded = no checkout.</p>
+        <p className="muted small">Colour = {view === 'board' ? 'your checkouts against what your scatter predicts (red below, yellow as predicted, green above)' : 'quiz score (red weak, green strong)'}; grey = {view === 'board' ? 'not thrown yet' : 'not asked yet'}; faded = no checkout.</p>
       </section>
 
       <section aria-label="Your habits">

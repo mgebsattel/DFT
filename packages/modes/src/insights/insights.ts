@@ -9,9 +9,10 @@ import {
   type OutRule, type Segment, type ThrowSpec,
 } from '@dft/core';
 import { landingsOf, type Landing } from '../analysis/throws';
+import { yourVisits } from '../analysis/your-visits';
 import { summariseChoices, x01Choices, type ChoiceSummary } from '../analysis/choices';
 import { aimedDartsOf, MIN_POSITIONED_DARTS, type StoredSession, type VisitDart } from '../calibration';
-import { checkoutDrill, visitsPerFinish, type CheckoutDrillConfig, type DrillEvent } from '../checkout-drill/checkout-drill';
+import { checkoutDrill, type CheckoutDrillConfig, type DrillEvent } from '../checkout-drill/checkout-drill';
 import { effectiveEvents, replay } from '../game-mode';
 import { setupDrill, type SetupDrillConfig, type SetupEvent } from '../setup-drill/setup-drill';
 import { simulateLegStates } from '../x01/bot';
@@ -83,11 +84,11 @@ export interface LegInsight {
 export interface RangeInsight { readonly label: string; readonly from: number; readonly to: number; readonly visits: number; readonly checkouts: number; readonly rate: number | null }
 
 export interface FinishingInsight {
-  /** Visits that started on a finish, by range (X01 and board checkout drills). */
+  /** Visits that started on a finish, by range, from every mode (`yourVisits`). */
   readonly ranges: readonly RangeInsight[];
   /** Darts thrown at a one-dart finish per checkout (X01). */
   readonly dartsPerCheckout: number | null;
-  /** Visits that ended on a score with no three-dart finish (169, 168, 166, 165, 163, 162, 159). */
+  /** X01: visits that ended on a score with no three-dart finish (169, 168, 166, 165, 163, 162, 159). */
   readonly bogeyLeaves: number;
   /** Bogey leaves per visit that ended on 170 or less without checking out. */
   readonly bogeyRate: number | null;
@@ -341,10 +342,6 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
     g.state.visits.forEach((v, k) => {
       if (v.player !== g.seat) return;
       if (g.state.players.length > 1) addVisit(g.pressure.has(k) ? pressureT : normalT, v, out);
-      if (canFinish(v.start, 3, out)) {
-        const r = inRange(v.start);
-        if (r) { r.visits++; if (v.result === 'checkout') r.checkouts++; }
-      }
       for (const b of v.before) if (b >= 2 && b <= 170 && minDartsToFinish(b, out) === 1) atDouble++;
       if (v.result === 'checkout') x01Checkouts++;
       const end = v.result === 'bust' ? v.start : v.start - v.scored;
@@ -355,13 +352,10 @@ export function computeInsights(sessions: readonly InsightSession[], o: InsightO
     });
   }
   for (const s of sessions) {
-    if (s.modeId !== checkoutDrill.id) continue;
-    const cfg = s.config as CheckoutDrillConfig;
-    if (cfg.style !== 'board' || visitsPerFinish(cfg) > 1) continue; // one-visit checkouts only
-    for (const r of replay(checkoutDrill, cfg, s.events as DrillEvent[]).history) {
-      if (r.outcome === 'skipped') continue;
-      const rg = inRange(r.score);
-      if (rg) { rg.visits++; if (r.outcome === 'checked-out') rg.checkouts++; }
+    for (const v of yourVisits(s)) {
+      if (v.start === null || !canFinish(v.start, v.darts, v.rule!)) continue;
+      const r = inRange(v.start);
+      if (r) { r.visits++; if (v.checkedOut) r.checkouts++; }
     }
   }
   const finishing: FinishingInsight = {

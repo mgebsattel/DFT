@@ -4,7 +4,7 @@
  */
 import { finishPool, type OutRule, type ScoringAim } from '@dft/core';
 import { DEFAULT_DRILL_CONFIG, type CheckoutDrillConfig } from '../checkout-drill/checkout-drill';
-import { smoothedRate, weakestFinishes, weakestOnlyWeights, type FinishStat } from '../checkout-drill/stats';
+import { finishWeakness, weakestFinishes, weakestOnlyWeights, type FinishStat } from '../checkout-drill/stats';
 import type { DoublesReport } from '../analysis/doubles';
 import { aroundTheClock, type AroundTheClockConfig } from './around-the-clock';
 import { bobs27, type Bobs27Config } from './bobs-27';
@@ -52,6 +52,8 @@ export interface PlanInput {
 const ROUNDS = 10;
 /** Times round your weak doubles. */
 const DOUBLE_LAPS = 3;
+/** How weak a finish must be (`finishWeakness`) for the plan to drill it: quiz answers wrong more than half the time; at the board a clear shortfall. */
+const isWeak = (s: FinishStat) => finishWeakness(s) > (s.expected === undefined ? 0.5 : 0.2);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const doubleNumber = (d: string) => (d === 'Bull' ? 25 : Number(d.slice(1)));
 
@@ -101,12 +103,14 @@ export function trainingPlan(input: PlanInput): TrainingPlan {
   }
 
   // Finishing: the finishes you miss most; without history, the everyday range.
-  const missed = weakestFinishes(input.finishes, { limit: 8 }).filter((s) => smoothedRate(s) < 0.5);
+  const missed = weakestFinishes(input.finishes, { limit: 8 }).filter(isWeak);
   if (missed.length) {
     const weights = weakestOnlyWeights(input.finishes, finishPool({ min: 2, max: 170 }), 8);
     items.push({
       id: 'finishing', title: 'Finishing: your weakest finishes', size: `${ROUNDS} finishes`,
-      why: `You miss ${missed.slice(0, 3).map((s) => s.score).join(', ')} most often. At the board, with the plan after every dart.`,
+      why: missed[0]!.expected === undefined
+        ? `You miss ${missed.slice(0, 3).map((s) => s.score).join(', ')} most often. At the board, with the plan after every dart.`
+        : `You check out ${missed.slice(0, 3).map((s) => s.score).join(', ')} less often than a player with your scatter, in games and drills.`,
       start: { modeId: 'checkout-drill', config: drill(outRule, { kind: 'weighted', min: 2, max: 170, excludeBogeys: true, weights }) },
     });
   } else {

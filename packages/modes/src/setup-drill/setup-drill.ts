@@ -31,7 +31,7 @@ export interface SetupDrillConfig {
 }
 
 export type SetupEvent =
-  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at when it was thrown (phase 8). */ readonly aim?: string }
+  | { readonly type: 'dart'; readonly hit: string; readonly at?: { readonly x: number; readonly y: number }; /** What you aimed at when it was thrown (phase 8). */ readonly aim?: string; /** You set the aim yourself, against the plan (phase 36). */ readonly ownAim?: boolean }
   | { readonly type: 'answer'; readonly aims: readonly string[] }
   | { readonly type: 'skip' }
   | { readonly type: 'undo' };

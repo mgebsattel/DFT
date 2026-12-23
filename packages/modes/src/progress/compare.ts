@@ -1,5 +1,5 @@
 /**
- * Compare two periods (phase 21): scoring average, doubles, one-visit checkouts and scatter, each with the change and
+ * Compare two periods (phase 21): scoring average (trainer and X01 apart), doubles, one-visit checkouts and scatter, each with the change and
  * whether it is more than chance.
  *
  * Doubles and checkouts are judged by how far you are above or below what your scatter predicts for the darts and
@@ -10,8 +10,7 @@ import type { ThrowModel } from '@dft/core';
 import { calibrateSkill, MIN_POSITIONED_DARTS } from '../calibration';
 import { doublesReport } from '../analysis/doubles';
 import { finishMap } from '../analysis/finishes';
-import { replay } from '../game-mode';
-import { scoring, type ScoringConfig, type ScoringEvent } from '../training/scoring';
+import { scoringTotals } from '../analysis/your-visits';
 import { MIN_TREND_DARTS } from './trends';
 import type { DatedSession } from './progress';
 
@@ -23,12 +22,12 @@ export const COMPARE_MIN = Object.freeze({ scoringVisits: 10, doubleDarts: MIN_T
 /** A period of whole days, both ends included (YYYY-MM-DD). */
 export interface Period { readonly from: string; readonly to: string }
 
-export type CompareKey = 'scoring' | 'doubles' | 'checkout' | 'scatter';
+export type CompareKey = 'scoring' | 'x01' | 'doubles' | 'checkout' | 'scatter';
 /** better / worse: more than chance; same: could be chance; few: not enough data in a period. */
 export type CompareVerdict = 'better' | 'worse' | 'same' | 'few';
 
 export interface CompareSide {
-  /** Scoring: three-dart average · doubles, checkout: hit / checkout rate · scatter: σ in mm. Null without data. */
+  /** Scoring, x01 (visits above 170): three-dart average · doubles, checkout: hit / checkout rate · scatter: σ in mm. Null without data. */
   readonly value: number | null;
   /** Visits (scoring, checkout), darts (doubles), positioned darts (scatter). */
   readonly n: number;
@@ -65,24 +64,14 @@ const inPeriod = (p: Period, dayOf: (ts: number) => string) => (s: DatedSession)
 const verdictOf = (z: number | null, enough: boolean): CompareVerdict =>
   !enough || z === null ? 'few' : z >= COMPARE_Z ? 'better' : z <= -COMPARE_Z ? 'worse' : 'same';
 
-/** Full scoring visits' totals. */
-function visitTotals(sessions: readonly DatedSession[]): number[] {
-  const out: number[] = [];
-  for (const s of sessions) {
-    if (s.modeId !== scoring.id) continue;
-    for (const v of replay(scoring, s.config as ScoringConfig, s.events as ScoringEvent[]).visits) if (v.darts.length === 3) out.push(v.total);
-  }
-  return out;
-}
-
 function meanVar(x: readonly number[]): { mean: number; v: number } {
   const mean = x.reduce((a, b) => a + b, 0) / x.length;
   const v = x.length > 1 ? x.reduce((a, b) => a + (b - mean) ** 2, 0) / (x.length - 1) : 0;
   return { mean, v };
 }
 
-function compareScoring(a: readonly DatedSession[], b: readonly DatedSession[]): MetricComparison {
-  const ta = visitTotals(a), tb = visitTotals(b);
+function compareScoring(key: 'scoring' | 'x01', a: readonly DatedSession[], b: readonly DatedSession[]): MetricComparison {
+  const ta = scoringTotals(a, key), tb = scoringTotals(b, key);
   const side = (t: number[]): CompareSide => ({ value: t.length ? meanVar(t).mean : null, n: t.length });
   const before = side(ta), after = side(tb);
   let z: number | null = null;
@@ -92,7 +81,7 @@ function compareScoring(a: readonly DatedSession[], b: readonly DatedSession[]):
     z = se > 0 ? (y.mean - x.mean) / se : y.mean === x.mean ? 0 : Math.sign(y.mean - x.mean) * Infinity;
   }
   const enough = ta.length >= COMPARE_MIN.scoringVisits && tb.length >= COMPARE_MIN.scoringVisits;
-  return { key: 'scoring', before, after, change: before.value !== null && after.value !== null ? after.value - before.value : null, z, verdict: verdictOf(z, enough) };
+  return { key, before, after, change: before.value !== null && after.value !== null ? after.value - before.value : null, z, verdict: verdictOf(z, enough) };
 }
 
 /** Observed against expected: n trials, o successes, e expected successes, v = Σ p(1 − p). */
@@ -155,7 +144,8 @@ export function comparePeriods(sessions: readonly DatedSession[], o: CompareOpti
   const a = sessions.filter(inPeriod(o.before, o.dayOf));
   const b = sessions.filter(inPeriod(o.after, o.dayOf));
   return [
-    compareScoring(a, b),
+    compareScoring('scoring', a, b),
+    compareScoring('x01', a, b),
     compareRates('doubles', doublesTally(a, o.model), doublesTally(b, o.model), COMPARE_MIN.doubleDarts),
     compareRates('checkout', checkoutTally(a, o.model), checkoutTally(b, o.model), COMPARE_MIN.checkoutVisits),
     compareScatter(a, b),

@@ -2,16 +2,14 @@
  * The finish map (phase 16): every finish 2–170 with how often you check it out in one visit, against what a player
  * with your scatter would, plus how well you know its route (quiz).
  *
- * Visits come from one-visit checkout drills at the board, your own X01 and finish duel visits that start on a finish,
- * and every visit of the 121 ladder.
+ * Visits come from `yourVisits`: one-visit checkout drills at the board, X01, finish duels and the 121 ladder.
  */
 import { canFinish, checkoutSolver, type OutRule, type ThrowModel } from '@dft/core';
 import type { StoredSession } from '../calibration';
 import { checkoutDrill, roundCredit, visitsPerFinish, type CheckoutDrillConfig, type DrillEvent } from '../checkout-drill/checkout-drill';
-import { effectiveEvents, replay } from '../game-mode';
-import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneEvent } from '../training/one-twenty-one';
-import { finishDuel, type FinishDuelConfig, type FinishDuelEvent } from '../training/finish-duel';
-import { x01, type X01Config, type X01Event } from '../x01/x01';
+import { finishWeakness } from '../checkout-drill/stats';
+import { replay } from '../game-mode';
+import { yourVisits } from './your-visits';
 
 /** Visits needed before a finish gets a verdict. */
 export const MIN_MAP_VISITS = 3;
@@ -60,50 +58,23 @@ export function finishMap(sessions: readonly StoredSession[], model: ThrowModel,
     if (!a) acc.set(n, (a = { visits: 0, checkouts: 0, trainer: 0, x01: 0, ladder: 0, duel: 0, quiz: 0, credit: 0 }));
     return a;
   };
-  const visit = (start: number, checkedOut: boolean, from: 'trainer' | 'x01' | 'ladder' | 'duel') => {
-    if (start < 2 || start > 170) return;
-    const a = at(start);
-    a.visits++;
-    a[from]++;
-    if (checkedOut) a.checkouts++;
-  };
 
   for (const s of sessions) {
-    if (s.modeId === checkoutDrill.id) {
-      const cfg = s.config as CheckoutDrillConfig;
-      if (cfg.outRule !== outRule || visitsPerFinish(cfg) > 1 || cfg.style === 'sim') continue;
-      for (const r of replay(checkoutDrill, cfg, s.events as DrillEvent[]).history) {
-        if (r.outcome === 'skipped') continue;
-        if (cfg.style === 'board') visit(r.score, r.outcome === 'checked-out', 'trainer');
-        else { const a = at(r.score); a.quiz++; a.credit += roundCredit(r); }
-      }
-    } else if (s.modeId === x01.id) {
-      const cfg = s.config as X01Config;
-      if (cfg.outRule !== outRule) continue;
-      const seat = s.seat ?? 0;
-      for (const v of replay(x01, cfg, s.events as X01Event[]).visits) {
-        if (v.player === seat && v.result !== 'open' && canFinish(v.start, 3, outRule)) visit(v.start, v.result === 'checkout', 'x01');
-      }
-    } else if (s.modeId === finishDuel.id) {
-      const cfg = s.config as FinishDuelConfig;
-      if (cfg.outRule !== outRule) continue;
-      for (const v of replay(finishDuel, cfg, s.events as FinishDuelEvent[]).visits) {
-        if (v.player === 0 && canFinish(v.start, 3, outRule)) visit(v.start, v.result === 'checkout', 'duel');
-      }
-    } else if (s.modeId === oneTwentyOne.id) {
-      const cfg = s.config as OneTwentyOneConfig;
-      if (cfg.outRule !== outRule) continue;
-      let state = oneTwentyOne.init(cfg);
-      for (const e of effectiveEvents<OneTwentyOneEvent>(s.events as OneTwentyOneEvent[])) {
-        const before = state.current;
-        if (!before) break;
-        const done = state.history.length;
-        state = oneTwentyOne.apply(state, e);
-        if (e.type !== 'dart') continue;
-        // A visit ends when the attempt is over (checked out or out of visits) or the next visit begins.
-        if (state.history.length > done) visit(before.visitStart, state.history.at(-1)!.checkedOut, 'ladder');
-        else if (state.current && state.current.visit !== before.visit) visit(before.visitStart, false, 'ladder');
-      }
+    for (const v of yourVisits(s)) {
+      if (v.source === 'scoring' || v.rule !== outRule || v.start === null || !canFinish(v.start, 3, outRule)) continue;
+      const a = at(v.start);
+      a.visits++;
+      a[v.source]++;
+      if (v.checkedOut) a.checkouts++;
+    }
+    if (s.modeId !== checkoutDrill.id) continue;
+    const cfg = s.config as CheckoutDrillConfig;
+    if (cfg.style !== 'quiz' || cfg.outRule !== outRule || visitsPerFinish(cfg) > 1) continue;
+    for (const r of replay(checkoutDrill, cfg, s.events as DrillEvent[]).history) {
+      if (r.outcome === 'skipped') continue;
+      const a = at(r.score);
+      a.quiz++;
+      a.credit += roundCredit(r);
     }
   }
 
@@ -162,9 +133,7 @@ export function mapPracticeWeights(cells: readonly FinishCell[], from: number, t
     if (layer === 'quiz') {
       weakness = c.quiz.attempts ? 1 - (c.quiz.credit + 1) / (c.quiz.attempts + 2) : -1;
     } else {
-      const p = c.expected ?? 0;
-      // Your rate, pulled toward the expected with 5 visits, as a share of the expected.
-      weakness = c.board.visits && p > 0 ? 1 - Math.min(2, (c.board.checkouts + 5 * p) / (c.board.visits + 5) / p) / 2 : -1;
+      weakness = c.board.visits ? finishWeakness({ attempts: c.board.visits, successes: c.board.checkouts, expected: c.expected ?? 0 }) : -1;
     }
     out[c.score] = weakness < 0 ? 0.5 : Math.round((0.3 + 6 * weakness ** 2) * 100) / 100;
   }

@@ -6,6 +6,7 @@ import {
 } from '@dft/modes';
 import type { SessionRecord } from '@dft/storage';
 import { DartPad } from '../../components/DartPad';
+import { AimRow, useOwnAim } from '../../components/AimRow';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
 import { RouteExplainer } from '../../components/RouteExplainer';
@@ -130,10 +131,18 @@ function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; dra
 function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; showPlan: boolean; setShowPlan(v: boolean): void; dispatch(e: DrillEvent): void; why: boolean; setWhy(v: boolean): void }) {
     const cur = p.state.current!;
     const plan = checkoutDrill.plan(p.state);
+    const own = useOwnAim(plan?.[0]);
     const [tree, setTree] = useState(false);
     const explanation = p.why || tree ? checkoutDrill.explainCurrent(p.state) : null;
     return (
-      <PlayArea input={<DartInput {...(plan?.[0] ? { target: plan[0] } : {})} onDart={(hit, at) => p.dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })} onUndo={cur.thrown.length ? () => p.dispatch({ type: 'undo' }) : undefined} />}>
+      <PlayArea input={(
+        <DartInput
+          aim={own.picking}
+          {...(own.aim ? { target: own.aim } : {})}
+          onDart={(hit, at) => { const dart = own.take(hit, at); if (dart) p.dispatch({ type: 'dart', ...dart }); }}
+          onUndo={cur.thrown.length ? () => { own.reset(); p.dispatch({ type: 'undo' }); } : undefined}
+        />
+      )}>
         <div className="target">
           {cur.remaining !== cur.score && <div className="muted small">from {cur.score}</div>}
           {visitsPerFinish(p.cfg) > 1 && <div className="muted small" aria-label="Visit">Visit {cur.visit ?? 1} of {visitsPerFinish(p.cfg)}</div>}
@@ -145,7 +154,8 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
           </div>
           {cur.thrown.length > 0 && <div className="thrown"><RouteChips route={cur.thrown.slice(-(p.cfg.dartsPerVisit - cur.dartsLeft) || cur.thrown.length)} size="sm" /></div>}
         </div>
-        <div className="plan">
+        <div className="plan aim-panel compact">
+          <div className="aim-panel-row">
           {p.showPlan ? (
             <>
               <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
@@ -157,6 +167,8 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
           <button className="ghost small" onClick={() => p.setShowPlan(!p.showPlan)}>{p.showPlan ? 'Hide' : 'Show'}</button>
           <button className="ghost small" onClick={() => p.setWhy(!p.why)} aria-expanded={p.why}>Why?</button>
           <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
+          </div>
+          <AimRow {...own.row} inHint secret={!p.showPlan} />
         </div>
         {p.why && explanation && <RouteExplainer explanation={explanation} />}
         {tree && explanation && (

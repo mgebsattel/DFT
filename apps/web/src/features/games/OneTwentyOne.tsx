@@ -1,6 +1,7 @@
 /** 121 (phase 9): a checkout ladder. Setup and play screens. */
 import { useState } from 'react';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneState } from '@dft/modes';
+import { AimRow, useOwnAim } from '../../components/AimRow';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
 import { RouteExplainer } from '../../components/RouteExplainer';
@@ -72,6 +73,8 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
   const [why, setWhy] = useState(false);
   const [tree, setTree] = useState(false);
   const [settings] = useSettings();
+  const plan = state ? oneTwentyOne.plan(state) : null;
+  const own = useOwnAim(plan?.[0]);
   if (session === undefined) return <div className="page"><p className="muted">Loading…</p></div>;
   if (!session || !state) return <div className="page"><p>This game doesn't exist anymore.</p></div>;
   const c = state.config;
@@ -116,7 +119,6 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
       </div>
     );
   }
-  const plan = oneTwentyOne.plan(state);
   const explanation = why || tree ? oneTwentyOne.explainCurrent(state) : null;
   const inVisit = 3 - cur.dartsLeft;
   const last = lastText(state);
@@ -126,9 +128,10 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
       <PlayArea
         input={(
           <DartInput
-            {...(plan?.[0] ? { target: plan[0] } : {})}
-            onDart={(hit, at) => dispatch({ type: 'dart', hit, ...(at ? { at } : {}), ...(plan?.[0] ? { aim: plan[0] } : {}) })}
-            onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
+            aim={own.picking}
+            {...(own.aim ? { target: own.aim } : {})}
+            onDart={(hit, at) => { const dart = own.take(hit, at); if (dart) dispatch({ type: 'dart', ...dart }); }}
+            onUndo={canUndo ? () => { own.reset(); dispatch({ type: 'undo' }); } : undefined}
           />
             )}
         after={(
@@ -147,11 +150,14 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
           </div>
           {inVisit > 0 && <div className="thrown"><RouteChips route={cur.thrown.slice(-inVisit)} size="sm" /></div>}
         </div>
-        <div className="plan">
-          <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
-          <RouteChips route={plan} placeholder="No finish this visit: leave a good score" />
-          <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
-          <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
+        <div className="plan aim-panel compact">
+          <div className="aim-panel-row">
+            <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
+            <RouteChips route={plan} placeholder="No finish this visit: leave a good score" />
+            <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
+            <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
+          </div>
+          <AimRow {...own.row} inHint />
         </div>
         {why && explanation && <RouteExplainer explanation={explanation} />}
         {why && !explanation && <p className="muted small">No finish with the darts left in this visit: score so the next visit starts on a finish.</p>}
