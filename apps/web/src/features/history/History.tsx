@@ -5,31 +5,14 @@ import type { SessionRecord } from '@dft/storage';
 import { useRepos } from '../../app/repos';
 import { useProfiles } from '../../app/profiles';
 import { navigate } from '../../app/router';
-import { describeConfig } from '../checkout-trainer/describe';
-import { describeSetupConfig } from '../setup-trainer/SetupTrainer';
-import { MODE_REGISTRY, dartsCsv, isReadableSession, sessionsCsv, type DatedSession, type FinishDuelConfig, type SetupDrillConfig, type X01Config } from '@dft/modes';
+import { describeSession, sessionPath } from '../../app/describe';
+import { dartsCsv, isReadableSession, sessionsCsv, type DatedSession } from '@dft/modes';
 import { useSettings } from '../../app/profile';
 import { modelOf } from '../../app/plan';
 import { dayOf } from '../../app/progress';
 import { exportBundle, importBundle } from '@dft/storage';
 
 type Row = SessionRecord<CheckoutDrillConfig, unknown, CheckoutDrillSummary>;
-
-function describeSession(r: Row): string {
-  switch (r.modeId) {
-    case 'checkout-drill': return describeConfig(r.config);
-    case 'setup-drill': return describeSetupConfig(r.config as unknown as SetupDrillConfig);
-    case 'x01': {
-      const c = r.config as unknown as X01Config;
-      return `X01 ${c.startScore} · ${c.players.join(' v ')}`;
-    }
-    case 'finish-duel': {
-      const c = r.config as unknown as FinishDuelConfig;
-      return `Finish duel · ${c.min === c.max ? c.min : `${c.min}–${c.max}`} · v Computer (${c.opponent.name})`;
-    }
-    default: return MODE_REGISTRY.find((m) => m.id === r.modeId)?.name ?? r.modeId;
-  }
-}
 
 function scoreText(r: Row): string {
   const s = r.summary as (CheckoutDrillSummary & Record<string, unknown>) | null;
@@ -85,7 +68,7 @@ export function History() {
           <ul className="sessions">
             {rows.map((r) => (
               <li key={r.id}>
-                <button className="session-main" disabled={damaged.has(r.id)} onClick={() => navigate(`${r.modeId === 'setup-drill' ? 'setup' : r.modeId === 'checkout-drill' ? 'session' : 'game'}/${r.id}`)}>
+                <button className="session-main" disabled={damaged.has(r.id)} onClick={() => navigate(sessionPath(r.modeId, r.id))}>
                   <span className="session-title">{damaged.has(r.id) ? 'Damaged session' : describeSession(r)}</span>
                   <span className="muted small">{new Date(r.createdAt).toLocaleString()} {r.finished ? '' : '· in progress'}</span>
                 </button>

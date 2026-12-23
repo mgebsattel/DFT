@@ -10,6 +10,7 @@ import {
 } from '@dft/modes';
 import type { SessionRecord, Settings } from '@dft/storage';
 import { useRepos } from './repos';
+import { sessionPath } from './describe';
 import { navigate } from './router';
 import { useProfiles } from './profiles';
 import { useSettings } from './profile';
@@ -116,7 +117,7 @@ export function usePlan() {
     const existing = plan.started[item.id];
     if (existing && stateOf(item) === 'started') {
       // Carry on where you left off.
-      navigate(`${item.start.modeId === 'checkout-drill' ? 'session' : 'game'}/${existing}`);
+      navigate(sessionPath(item.start.modeId, existing));
       return;
     }
     // Starting navigates to the new session; the plan then remembers which one belongs to the item.

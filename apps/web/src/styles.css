@@ -461,6 +461,9 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 .field.inline { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 0; }
 
 /* Today's training (phase 11) */
+.unfinished { margin: 1rem 0; }
+.unfinished .sessions { margin-top: 0.4rem; }
+.unfinished-text { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
 .plan-card { margin: 1.2rem 0 0.4rem; }
 .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
 .plan-head h2 { margin: 0; }

@@ -27,6 +27,8 @@ import { FinishDuelScreen, FinishDuelSetup } from './FinishDuel';
 import { OneTwentyOneScreen, OneTwentyOneSetup } from './OneTwentyOne';
 import { ScoringScreen, ScoringSetup } from './Scoring';
 import { NewBests } from '../../components/NewBests';
+import { Again } from '../../components/Again';
+import { LastSetup } from '../../app/lastSetup';
 import { PlayArea } from '../../components/PlayArea';
 
 const players = (text: string) => {
@@ -59,15 +61,21 @@ function PlayersField({ value, onChange }: { value: string; onChange(v: string):
 
 const OPPONENTS: [string, string][] = [['none', 'None'], ...Object.values(SKILL_LEVELS).map((l): [string, string] => [l.id, l.name])];
 
-function X01Setup() {
+const X01_RULES = ['startScore', 'inRule', 'outRule', 'legsToWinSet', 'setsToWin', 'hints'] as const;
+const x01Rules = (c: X01Config) => Object.fromEntries(X01_RULES.map((k) => [k, c[k]])) as Pick<X01Config, (typeof X01_RULES)[number]>;
+const X01_CHOICES = { ...x01Rules(DEFAULT_X01_CONFIG), names: 'You', opponent: 'none', linked: [] as string[], first: '0' };
+type SetupForm<T> = { last: T; save(choices: T): Promise<void> };
+const X01Setup = () => <LastSetup modeId={x01.id} defaults={X01_CHOICES}>{(last, save) => <X01Form last={last} save={save} />}</LastSetup>;
+
+function X01Form({ last, save }: SetupForm<typeof X01_CHOICES>) {
   const repos = useRepos();
-  const [cfg, setCfg] = useState<X01Config>(DEFAULT_X01_CONFIG);
-  const [names, setNames] = useState('You');
-  const [opponent, setOpponent] = useState('none');
+  const [cfg, setCfg] = useState<X01Config>(() => ({ ...DEFAULT_X01_CONFIG, ...x01Rules(last as unknown as X01Config) }));
+  const [names, setNames] = useState(last.names);
+  const [opponent, setOpponent] = useState(OPPONENTS.some(([id]) => id === last.opponent) ? last.opponent : 'none');
   const { profiles, active } = useProfiles();
   const others = profiles.filter((p) => p.id !== active.id);
-  const [linked, setLinked] = useState<string[]>([]);
-  const [first, setFirst] = useState('0');
+  const [linked, setLinked] = useState<string[]>(last.linked);
+  const [first, setFirst] = useState(last.first);
   const set = (p: Partial<X01Config>) => setCfg((c) => ({ ...c, ...p }));
   // The line-up as the game will have it: you, linked profiles, guests, then the computer.
   const level = Object.values(SKILL_LEVELS).find((l) => l.id === opponent);
@@ -75,9 +83,10 @@ function X01Setup() {
   const joined = others.filter((p) => linked.includes(p.id));
   const humans = [firstName, ...joined.map((p) => p.name), ...guests];
   const lineUp = level ? [...humans, `Computer (${level.name})`] : humans;
-  const firstThrow = first === 'random' ? 'random' : Math.min(Number(first), lineUp.length - 1);
+  const firstThrow = first === 'random' ? 'random' : Math.min(Number(first) || 0, lineUp.length - 1);
   const error = !Number.isInteger(cfg.startScore) || cfg.startScore < 2 || cfg.startScore > 1001 ? 'Start score: 2 to 1001.' : null;
   async function start() {
+    await save({ ...x01Rules(cfg), names, opponent, linked: joined.map((p) => p.id), first: String(firstThrow) });
     const s = await repos.settings.load();
     const all = lineUp;
     // Random is drawn now and stored, so a replay of the game starts with the same player.
@@ -135,9 +144,9 @@ function X01Setup() {
         <label className="field"><span>Computer opponent</span>
           <Segmented value={opponent} options={OPPONENTS} onChange={setOpponent} />
         </label>
-        {opponent !== 'none' && (
+        {level && (
           <p className="muted small">
-            Plays the leg engine's best aims and lands where a {Object.values(SKILL_LEVELS).find((l) => l.id === opponent)!.name.toLowerCase()} player would ({ratesText(level!.sigma)}).
+            Plays the leg engine's best aims and lands where a {level.name.toLowerCase()} player would ({ratesText(level.sigma)}).
           </p>
         )}
         {lineUp.length > 1 && (
@@ -165,17 +174,21 @@ const ATC_INTRO: Record<string, string> = {
   value: 'Hit the numbers in order; you go on to the number after what you scored (T3 = 9 → 10, D10 = 20 → bull)',
 };
 
-function AtcSetup() {
+const ATC_CHOICES = { ring: 'any' as AroundTheClockConfig['ring'], includeBull: true, jump: 'step' as NonNullable<AroundTheClockConfig['jump']>, bulls: 1 };
+const AtcSetup = () => <LastSetup modeId={aroundTheClock.id} defaults={ATC_CHOICES}>{(last, save) => <AtcForm last={last} save={save} />}</LastSetup>;
+
+function AtcForm({ last, save }: SetupForm<typeof ATC_CHOICES>) {
   const repos = useRepos();
-  const [cfg, setCfg] = useState<AroundTheClockConfig>(aroundTheClock.defaultConfig);
-  const [bulls, setBulls] = useState<number | null>(1);
+  const [cfg, setCfg] = useState<AroundTheClockConfig>({ ring: last.ring, includeBull: last.includeBull, jump: last.jump });
+  const [bulls, setBulls] = useState<number | null>(last.bulls);
   const jump = cfg.jump ?? 'step';
   const bullCount = cfg.includeBull && cfg.ring === 'any';
   const error = bullCount && (bulls === null || !Number.isInteger(bulls) || bulls < 1 || bulls > 20) ? 'Bulls to finish: 1 to 20.' : null;
-  const start = () => {
+  const start = async () => {
+    await save({ ring: cfg.ring, includeBull: cfg.includeBull, jump, bulls: bulls ?? 1 });
     const { jump: _j, bulls: _b, ...rest } = cfg;
     const full: AroundTheClockConfig = { ...rest, ...(jump !== 'step' ? { jump } : {}), ...(bullCount && bulls! > 1 ? { bulls: bulls! } : {}) };
-    void startGame(repos, aroundTheClock, full);
+    await startGame(repos, aroundTheClock, full);
   };
   return (
     <div className="page setup">
@@ -198,14 +211,16 @@ function AtcSetup() {
         )}
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary big" disabled={!!error} onClick={start}>Start</button>
+      <button className="primary big" disabled={!!error} onClick={() => void start()}>Start</button>
     </div>
   );
 }
 
-function BobsSetup() {
+const BobsSetup = () => <LastSetup modeId={bobs27.id} defaults={bobs27.defaultConfig}>{(last, save) => <BobsForm last={last} save={save} />}</LastSetup>;
+
+function BobsForm({ last, save }: SetupForm<Bobs27Config>) {
   const repos = useRepos();
-  const [cfg, setCfg] = useState<Bobs27Config>(bobs27.defaultConfig);
+  const [cfg, setCfg] = useState<Bobs27Config>(last);
   return (
     <div className="page setup">
       <h1>Bob's 27</h1>
@@ -214,14 +229,16 @@ function BobsSetup() {
         <legend>Rounds</legend>
         <label className="check"><input type="checkbox" checked={cfg.includeBull} onChange={(e) => setCfg({ includeBull: e.target.checked })} /> End with the bull</label>
       </fieldset>
-      <button className="primary big" onClick={() => void startGame(repos, bobs27, cfg)}>Start</button>
+      <button className="primary big" onClick={() => void save(cfg).then(() => startGame(repos, bobs27, cfg))}>Start</button>
     </div>
   );
 }
 
-function CricketSetup() {
+const CricketSetup = () => <LastSetup modeId={cricket.id} defaults={{ names: 'You' }}>{(last, save) => <CricketForm last={last} save={save} />}</LastSetup>;
+
+function CricketForm({ last, save }: SetupForm<{ names: string }>) {
   const repos = useRepos();
-  const [names, setNames] = useState('You');
+  const [names, setNames] = useState(last.names);
   return (
     <div className="page setup">
       <h1>Cricket</h1>
@@ -230,7 +247,7 @@ function CricketSetup() {
         <legend>Players</legend>
         <PlayersField value={names} onChange={setNames} />
       </fieldset>
-      <button className="primary big" onClick={() => void startGame(repos, cricket, { players: players(names) } satisfies CricketConfig)}>Start</button>
+      <button className="primary big" onClick={() => void save({ names }).then(() => startGame(repos, cricket, { players: players(names) } satisfies CricketConfig))}>Start</button>
     </div>
   );
 }
@@ -257,21 +274,21 @@ function Loading() {
   return <div className="page"><p className="muted">Loading…</p></div>;
 }
 
-function Done({ title, children, again, session, extra }: { title: string; children?: React.ReactNode; again: string; extra?: React.ReactNode; session?: { id: string; createdAt: number; modeId: string; config: unknown; events: readonly unknown[]; seat?: number } }) {
+function Done({ title, children, session, extra }: { title: string; children?: React.ReactNode; extra?: React.ReactNode; session: { id: string; createdAt: number; modeId: string; config: unknown; events: readonly unknown[]; seat?: number } }) {
   return (
     <>
       <section className="summary">
         <h2>{title}</h2>
-        {session && <NewBests session={session} />}
+        <NewBests session={session} />
         {children}
         <div className="row actions">
-          <button className="primary" onClick={() => navigate(again)}>Play again</button>
-          {session && <NextPractice session={session} />}
+          <Again session={session} />
+          <NextPractice session={session} />
           <button onClick={() => navigate('stats')}>Stats</button>
         </div>
       </section>
       {extra}
-      {session && <SessionThrows session={session} />}
+      <SessionThrows session={session} />
     </>
   );
 }
@@ -393,7 +410,7 @@ function X01Screen({ id }: { id: string }) {
       {winner ? (
         <>
         {scoreboard}
-        <Done title={`${state.winner === (session?.seat ?? 0) ? 'You win' : `${winner} wins`}!`} again="play/x01" session={session} extra={<><LegTimeline state={state} seat={session?.seat ?? 0} /><ChoiceReport session={session} /></>}>
+        <Done title={`${state.winner === (session?.seat ?? 0) ? 'You win' : `${winner} wins`}!`} session={session} extra={<><LegTimeline state={state} seat={session?.seat ?? 0} /><ChoiceReport session={session} /></>}>
           <p className="muted">Your 3-dart average {avg(session?.seat ?? 0)} · {state.visits.filter((v) => v.player === (session?.seat ?? 0) && v.result === 'checkout').length} legs won</p>
         </Done>
         </>
@@ -436,7 +453,7 @@ function AtcScreen({ id }: { id: string }) {
         <span className="score-pill">{state.darts} darts · {state.hits} hit</span>
       </div>
       {state.target === null ? (
-        <Done title={`Done in ${state.darts} darts`} again="play/around-the-clock" session={session}>
+        <Done title={`Done in ${state.darts} darts`} session={session}>
           <p className="muted">Hit rate {s.successRate === null ? '–' : `${Math.round(s.successRate * 100)}%`}. Slowest: {[...state.perTarget].sort((a, b) => b.darts - a.darts).slice(0, 3).map((t) => `${targetLabel(t.target, state.config.ring)} (${t.darts})`).join(', ')}</p>
         </Done>
       ) : (
@@ -483,7 +500,7 @@ function BobsScreen({ id }: { id: string }) {
         <span className="score-pill" aria-label="Score">{state.score}</span>
       </div>
       {target === null ? (
-        <Done title={state.bust ? `Out at ${state.rounds.at(-1)!.target === 25 ? 'Bull' : `D${state.rounds.at(-1)!.target}`}` : `Final score ${state.score}`} again="play/bobs-27" session={session}>
+        <Done title={state.bust ? `Out at ${state.rounds.at(-1)!.target === 25 ? 'Bull' : `D${state.rounds.at(-1)!.target}`}` : `Final score ${state.score}`} session={session}>
           <p className="muted">{state.rounds.reduce((n, r) => n + r.hits, 0)} doubles hit from {state.rounds.length * 3} darts.</p>
         </Done>
       ) : (
@@ -558,7 +575,7 @@ function CricketScreen({ id }: { id: string }) {
       {winner ? (
         <>
         {table}
-        <Done title={`${winner === 'You' ? 'You win' : `${winner} wins`}!`} again="play/cricket" session={session}>
+        <Done title={`${winner === 'You' ? 'You win' : `${winner} wins`}!`} session={session}>
           <p className="muted">Marks per round: {sum.marksPerRound === null ? '–' : (sum.marksPerRound as number).toFixed(2)}</p>
         </Done>
         </>

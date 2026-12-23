@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { canFinish, finishPool, finishableWithin } from '@dft/core';
 import { Stepper } from '../../components/Stepper';
-import { DEFAULT_DRILL_CONFIG, finishStats, visitsPerFinish, weaknessWeights, type CheckoutDrillConfig } from '@dft/modes';
-import { drillSessions, loadBoardFinishes } from '../stats/load';
+import { DEFAULT_DRILL_CONFIG, visitsPerFinish, type CheckoutDrillConfig } from '@dft/modes';
 import { useRepos } from '../../app/repos';
-import { startDrill } from './start';
+import { startDrill, withWeights } from './start';
 
 /** Range presets per number of visits a finish may take (1 visit, 6 darts, 9 darts). */
 export const PRESETS: Record<number, [string, number, number][]> = {
@@ -74,16 +73,8 @@ export function TrainerSetup() {
   };
 
   async function start() {
-    let source = final.source;
-    if (source.kind === 'weighted') {
-      // Freeze current weakness weights into the session so replays draw the same finishes. A quiz is weighted by
-      // your quiz answers, a drill at the board by the finishes you threw in any mode.
-      const rows = await repos.sessions.list();
-      const stats = final.style === 'quiz' ? finishStats(drillSessions(rows), { style: 'quiz' }) : await loadBoardFinishes(rows, await settings.load());
-      source = { ...source, weights: weaknessWeights(stats, finishPool({ ...source, dartsLeft: final.dartsPerVisit, outRule: final.outRule })) };
-    }
     await settings.update({ showPlan });
-    await startDrill(repos, { ...final, source });
+    await startDrill(repos, await withWeights(repos, final));
   }
 
   return (

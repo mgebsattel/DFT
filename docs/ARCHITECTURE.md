@@ -308,6 +308,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **36 – Every game counts, with the right aim** ✅ | X01, 121 and duels count in Insights, Your finishes, weakest-first drills and the training plan, judged against your scatter; X01 scoring has its own line in Trends, Compare and Visits; "Change aim" in every board mode |
 | **37 – Every analysis leads to practice** ✅ | Insights suggestions, Your doubles, Explore, Where to aim, Your board, Trends, Compare, Visits, Your legs, Session curve and finished sessions start matching practice with one tap |
 | **38 – One plan panel in every finishing mode** ✅ | X01, 121, the finish duel and both trainers at the board share one panel: route or set-up, "Why?", "If I miss?" and the aim; X01's "Why?" opens in the game |
+| **39 – Quicker restarts** ✅ | "Play again", "Rematch" and "Train again" start at once; set-up pages open the way you left them; unfinished sessions can be resumed from Home and Play |
 
 ## 13. Key design decisions (summary)
 
@@ -1200,3 +1201,16 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Left alone on purpose:** the quiz and simulated rounds, where a plan would give the answer away. The set-up trainer keeps the set-up advice even when your scatter is known, because it grades by the leave.
 - **Checked in the browser:** at 390 px X01 on 121 and on 501 (the pad starts at 479 and 474 px, against 485 and 524 with the old two-line box), 121 from 200 and the checkout trainer without a finish; at 1024×690 X01 against the computer with a full turn, the duel and the set-up trainer. Not checked: a real iPad or phone.
 - **Specs.** `tests/roadmap/phase-38-plan.test.ts` and `apps/web/test/phase-38-ui.test.tsx`.
+
+## 54. Phase 39 status (2026-12-23)
+
+**Quicker restarts.** Before, "Play again" only opened a set-up page with the defaults, and an unfinished game was only in History.
+
+- **The same again** (`packages/modes/src/training/again.ts`, `rematchConfig`; app: `startRematch`, `components/Again.tsx`). Every end screen starts the same settings with one tap: "Rematch" with an opponent, else "Play again", "Train again" in the trainers. "New set-up" next to it opens the set-up page.
+  - A stored config holds what was worked out at the start, so that part is made anew: your strategy as it is now (`withoutStrategy` first, because `strategyConfig` leaves out what is switched off), the seed, the weights of "Weakest first", and the duel's computer at your level. A drill of only some finishes (chosen ones, or the plan's weakest) keeps its weights: it has zeros, "Weakest first" never does.
+  - In X01 and the duel the next player starts, as between legs and rounds. A random start was drawn when the game began and can't be drawn again. Cricket always starts with the first player.
+- **Set-up pages remember** (`apps/web/src/app/lastSetup.tsx`, `settings.lastSetups`, per profile and mode): the choices on the page when you pressed Start, never the session's config. So "Random" and "Your level" stay that, and scoring keeps following your best aim until you pick another. Practice and rematches don't change them. The form shows once they are loaded; values that don't fit are replaced by the default. The checkout trainer keeps `lastDrillConfig`.
+- **Resume** (`openSessions`, `components/Unfinished.tsx`): unfinished sessions with a dart of yours, played in the last 7 days, the last one first; one on Home, up to three on Play. "Hide" only stores a time (`unfinishedHiddenAt`): nothing is deleted, and a hidden session comes back once you play it again.
+- **One place** for a session's name and page: `apps/web/src/app/describe.ts` (`describeSession`, `sessionPath`, `modePath`).
+- **Checked in the browser:** at 390 px Home, Play, the end of a checkout drill and of a duel, a duel rematch (the computer started) and X01's remembered set-up; at 1024×690 Home and Play. Not checked: a real iPad or phone.
+- **Specs.** `tests/roadmap/phase-39-again.test.ts` and `apps/web/test/phase-39-ui.test.tsx`.

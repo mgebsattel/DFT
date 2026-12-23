@@ -1,5 +1,6 @@
 import { MODE_REGISTRY } from '@dft/modes';
 import { ModeGrid } from '../../components/ModeGrid';
+import { Unfinished } from '../../components/Unfinished';
 import { BackupReminder } from '../../components/Backup';
 
 const FINISHING = ['checkout-drill', 'setup-drill', '121', 'finish-duel'];
@@ -10,6 +11,7 @@ export function Play() {
     <div className="page play">
       <h1>Play</h1>
       <BackupReminder />
+      <Unfinished max={3} />
       <section aria-label="Finishing">
         <h2>Finishing</h2>
         <ModeGrid modes={MODE_REGISTRY.filter((m) => FINISHING.includes(m.id))} />

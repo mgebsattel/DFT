@@ -2,6 +2,7 @@ import { ModeGrid } from '../../components/ModeGrid';
 import { navigate } from '../../app/router';
 import { BackupReminder } from '../../components/Backup';
 import { TrainingPlanCard } from '../../components/TrainingPlan';
+import { Unfinished } from '../../components/Unfinished';
 import { YourWeek } from '../../components/YourWeek';
 
 export function Home() {
@@ -19,6 +20,7 @@ export function Home() {
         </div>
       </section>
 
+      <Unfinished max={1} />
       <YourWeek />
       </div>
       <div><TrainingPlanCard /></div>

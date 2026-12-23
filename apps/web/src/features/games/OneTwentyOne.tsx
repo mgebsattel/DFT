@@ -15,20 +15,29 @@ import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { strategyOptions } from '@dft/modes';
 import { NewBests } from '../../components/NewBests';
 import { startGame, useGame } from './session';
+import { LastSetup } from '../../app/lastSetup';
+import { Again } from '../../components/Again';
 import { PlayArea } from '../../components/PlayArea';
 
 const MAX_START = { 1: 170, 2: 340, 3: 501 } as const;
 const ON_MISS: [OneTwentyOneConfig['onMiss'], string][] = [['safe', 'Back to your last checkout'], ['stay', 'Same target again'], ['start', 'Back to the start']];
 const missText = (c: OneTwentyOneConfig) => ON_MISS.find(([k]) => k === c.onMiss)![1].toLowerCase();
 
-export function OneTwentyOneSetup() {
+const choices = ({ start, visits, onMiss, rounds }: OneTwentyOneConfig) => ({ start, visits, onMiss, rounds });
+type Choices = ReturnType<typeof choices>;
+export const OneTwentyOneSetup = () => (
+  <LastSetup modeId={oneTwentyOne.id} defaults={choices(oneTwentyOne.defaultConfig)}>{(last, save) => <OneTwentyOneForm last={last} save={save} />}</LastSetup>
+);
+
+function OneTwentyOneForm({ last, save }: { last: Choices; save(c: Choices): Promise<void> }) {
   const repos = useRepos();
-  const [cfg, setCfg] = useState<OneTwentyOneConfig>(oneTwentyOne.defaultConfig);
+  const [cfg, setCfg] = useState<OneTwentyOneConfig>({ ...oneTwentyOne.defaultConfig, ...last, ...(ON_MISS.some(([k]) => k === last.onMiss) ? {} : { onMiss: oneTwentyOne.defaultConfig.onMiss }) });
   const set = (p: Partial<OneTwentyOneConfig>) => setCfg((c) => ({ ...c, ...p }));
   const max = MAX_START[cfg.visits];
   const error = !Number.isInteger(cfg.start) || cfg.start < 2 || cfg.start > max ? `Start: 2 to ${max}.`
     : cfg.rounds !== null && (!Number.isInteger(cfg.rounds) || cfg.rounds < 1 || cfg.rounds > 500) ? 'Targets: 1 to 500.' : null;
   async function start() {
+    await save(choices(cfg));
     const s = await repos.settings.load();
     await startGame(repos, oneTwentyOne, { ...cfg, ...strategyConfig(s) });
   }
@@ -108,7 +117,7 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
             ))}
           </ol>
           <div className="row actions">
-            <button className="primary" onClick={() => navigate('play/121')}>Play again</button>
+            <Again session={session} />
             <NextPractice session={session} />
             <button onClick={() => navigate('stats')}>Stats</button>
           </div>

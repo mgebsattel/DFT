@@ -18,6 +18,7 @@ import { KeepAwake } from '../../app/KeepAwake';
 import { navigate } from '../../app/router';
 import { describeConfig } from './describe';
 import { DecisionTree } from '../explore/DecisionTree';
+import { Again } from '../../components/Again';
 import { PlayArea } from '../../components/PlayArea';
 
 type DrillSession = SessionRecord<CheckoutDrillConfig, DrillEvent>;
@@ -345,7 +346,7 @@ function Summary({ state, session }: { state: CheckoutDrillState; session: Drill
         </>
       )}
       <div className="row actions">
-        <button className="primary" onClick={() => navigate('train')}>Train again</button>
+        <Again session={session} />
         <NextPractice session={session} />
         <button onClick={() => navigate('history')}>History</button>
       </div>

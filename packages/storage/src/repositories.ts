@@ -71,6 +71,10 @@ export interface Settings {
   readonly doubleRatios?: Readonly<Record<number, number>> | null;
   /** Use them for routes; absent = yes. */
   readonly useMyDoubles?: boolean;
+  /** What you last chose on each set-up page, by mode id (phase 39); the checkout trainer's is `lastDrillConfig`. */
+  readonly lastSetups?: Readonly<Record<string, unknown>>;
+  /** Unfinished sessions not played since then are no longer offered on Home and Play (phase 39). */
+  readonly unfinishedHiddenAt?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({

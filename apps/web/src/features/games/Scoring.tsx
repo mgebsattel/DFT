@@ -12,6 +12,8 @@ import { modelOf } from '../../app/plan';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { startGame, useGame } from './session';
 import { NewBests } from '../../components/NewBests';
+import { LastSetup } from '../../app/lastSetup';
+import { Again } from '../../components/Again';
 import { PlayArea } from '../../components/PlayArea';
 
 /** 180 → "180", 131.5 → "131.5". */
@@ -52,11 +54,18 @@ function WhereToAim({ ranked }: { ranked: readonly ScoringAim[] }) {
   );
 }
 
-export function ScoringSetup() {
+/** No aim: the one that scores most for you, whichever that is by then. */
+const CHOICES = { aim: '', rounds: scoring.defaultConfig.rounds };
+export const ScoringSetup = () => (
+  <LastSetup modeId={scoring.id} defaults={CHOICES}>{(last, save) => <ScoringForm last={last} save={save} />}</LastSetup>
+);
+
+function ScoringForm({ last, save }: { last: typeof CHOICES; save(c: typeof CHOICES): Promise<void> }) {
   const repos = useRepos();
-  const { ranked, aims } = useAims();
-  const [cfg, setCfg] = useState<ScoringConfig>(scoring.defaultConfig);
-  const [chosen, setChosen] = useState(false);
+  const { ranked, aims: offered } = useAims();
+  const [cfg, setCfg] = useState<ScoringConfig>({ aim: last.aim || scoring.defaultConfig.aim, rounds: last.rounds });
+  const [chosen, setChosen] = useState(last.aim !== '');
+  const aims = last.aim && !offered.includes(last.aim) ? [...offered, last.aim] : offered;
   const set = (p: Partial<ScoringConfig>) => setCfg((c) => ({ ...c, ...p }));
   // Start on what scores most for you, until you pick something else.
   const best = ranked?.[0]?.aim;
@@ -75,7 +84,7 @@ export function ScoringSetup() {
         <RoundsField value={cfg.rounds} onChange={(rounds) => set({ rounds })} label="Visits" />
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="primary big" disabled={!!error} onClick={() => void startGame(repos, scoring, cfg)}>Start</button>
+      <button className="primary big" disabled={!!error} onClick={() => void save({ aim: chosen && cfg.aim !== best ? cfg.aim : '', rounds: cfg.rounds }).then(() => startGame(repos, scoring, cfg))}>Start</button>
     </div>
   );
 }
@@ -134,7 +143,7 @@ export function ScoringScreen({ id }: { id: string }) {
             </table>
           )}
           <div className="row actions">
-            <button className="primary" onClick={() => navigate('play/scoring')}>Play again</button>
+            <Again session={session} />
             <button onClick={() => navigate('stats')}>Stats</button>
           </div>
         </section>

@@ -17,6 +17,9 @@ import { useRepos } from '../../app/repos';
 import { KeepAwake } from '../../app/KeepAwake';
 import { navigate } from '../../app/router';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
+import { Again } from '../../components/Again';
+import { LastSetup } from '../../app/lastSetup';
+import { describeSetupConfig } from './describe';
 import { PlayArea } from '../../components/PlayArea';
 import { NextPractice } from '../../components/Practice';
 import { startSetupDrill } from '../../app/practice';
@@ -25,19 +28,22 @@ type SetupSession = SessionRecord<SetupDrillConfig, SetupEvent>;
 
 const PRESETS: [string, number, number][] = [['171–220', 171, 220], ['171–300', 171, 300], ['221–360', 221, 360], ['301–501', 301, 501]];
 
-export function describeSetupConfig(c: SetupDrillConfig): string {
-  const range = c.scores ? (c.scores.length > 3 ? `${c.scores.length} chosen scores` : c.scores.join(', ')) : `${c.min}–${c.max}${c.includeBogeys ? ' + bogeys' : ''}`;
-  return `Setup · ${range} · ${c.style === 'quiz' ? 'Quiz' : 'Board'}`;
-}
-
 /** Setup trainer settings. */
-export function SetupTrainerSetup() {
+export const SetupTrainerSetup = () => (
+  <LastSetup modeId={setupDrill.id} defaults={choices(DEFAULT_SETUP_CONFIG)}>{(last, save) => <SetupForm last={last} save={save} />}</LastSetup>
+);
+
+const choices = ({ min, max, includeBogeys, style, rounds }: SetupDrillConfig) => ({ min, max, includeBogeys, style, rounds });
+type Choices = ReturnType<typeof choices>;
+
+function SetupForm({ last, save }: { last: Choices; save(c: Choices): Promise<void> }) {
   const repos = useRepos();
-  const [cfg, setCfg] = useState<SetupDrillConfig>(DEFAULT_SETUP_CONFIG);
+  const [cfg, setCfg] = useState<SetupDrillConfig>({ ...DEFAULT_SETUP_CONFIG, ...last });
   const set = (p: Partial<SetupDrillConfig>) => setCfg((c) => ({ ...c, ...p }));
   const error = cfg.rounds !== null && (!Number.isInteger(cfg.rounds) || cfg.rounds < 1 || cfg.rounds > 500) ? 'Rounds: 1 to 500.' : cfg.min > cfg.max ? 'The lowest score is above the highest.' : setupPool(cfg).length === 0 ? 'No set-up scores in this range.' : null;
 
   async function start() {
+    await save(choices(cfg));
     const s = await repos.settings.load();
     await startSetupDrill(repos, { ...cfg, outRule: s.outRule });
   }
@@ -235,7 +241,7 @@ function SetupSummary({ state, session }: { state: SetupDrillState; session: Set
         </>
       )}
       <div className="row actions">
-        <button className="primary" onClick={() => navigate('setup-train')}>Train again</button>
+        <Again session={session} />
         <NextPractice session={session} />
         <button onClick={() => navigate('history')}>History</button>
       </div>

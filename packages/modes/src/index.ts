@@ -22,6 +22,7 @@ export * from './analysis/doubles';
 export * from './visit-plan';
 export * from './training/plan';
 export * from './training/practice';
+export * from './training/again';
 export * from './training/scoring';
 export * from './progress/progress';
 export * from './analysis/your-visits';

@@ -8,6 +8,8 @@ import { useOwnAim } from '../../components/AimRow';
 import { PlanPanel } from '../../components/PlanPanel';
 import { DartInput } from '../../components/DartInput';
 import { NewBests } from '../../components/NewBests';
+import { LastSetup } from '../../app/lastSetup';
+import { Again } from '../../components/Again';
 import { PlayArea } from '../../components/PlayArea';
 import { RouteChips } from '../../components/RouteChips';
 import { Stepper } from '../../components/Stepper';
@@ -30,17 +32,24 @@ function opponentFor(choice: string, s: Settings): FinishDuelConfig['opponent'] 
   return evenOpponent(s);
 }
 
-export function FinishDuelSetup() {
+const range = ({ min, max, target }: FinishDuelConfig) => ({ min, max, target });
+const CHOICES = { ...range(finishDuel.defaultConfig), opponent: 'you', first: '0' };
+export const FinishDuelSetup = () => (
+  <LastSetup modeId={finishDuel.id} defaults={CHOICES}>{(last, save) => <FinishDuelForm last={last} save={save} />}</LastSetup>
+);
+
+function FinishDuelForm({ last, save }: { last: typeof CHOICES; save(c: typeof CHOICES): Promise<void> }) {
   const repos = useRepos();
   const [settings] = useSettings();
-  const [cfg, setCfg] = useState<FinishDuelConfig>(finishDuel.defaultConfig);
-  const [opponent, setOpponent] = useState('you');
-  const [first, setFirst] = useState('0');
+  const [cfg, setCfg] = useState<FinishDuelConfig>({ ...finishDuel.defaultConfig, ...range(last as unknown as FinishDuelConfig) });
+  const [opponent, setOpponent] = useState(OPPONENTS.some(([id]) => id === last.opponent) ? last.opponent : 'you');
+  const [first, setFirst] = useState(last.first);
   const set = (p: Partial<FinishDuelConfig>) => setCfg((c) => ({ ...c, ...p }));
   const error = !(cfg.min >= 2 && cfg.max <= 170) ? 'Finishes: 2 to 170.'
     : cfg.min > cfg.max ? 'The lowest finish is above the highest.'
     : !duelFinishes(cfg).length ? 'No finishes in this range.' : null;
   async function start() {
+    await save({ ...range(cfg), opponent, first });
     const s = await repos.settings.load();
     await startGame(repos, finishDuel, {
       ...cfg, ...strategyConfig(s), opponent: opponentFor(opponent, s), seed: Math.floor(Math.random() * 2 ** 31),
@@ -153,7 +162,7 @@ export function FinishDuelScreen({ id }: { id: string }) {
             </>
           )}
           <div className="row actions">
-            <button className="primary" onClick={() => navigate('play/finish-duel')}>Play again</button>
+            <Again session={session} />
             <NextPractice session={session} />
             <button onClick={() => navigate('stats')}>Stats</button>
           </div>
