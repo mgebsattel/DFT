@@ -36,6 +36,9 @@ export function CameraInput({ onDart, onUndo, disabled, target }: CameraInputPro
   const [check, setCheck] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState(false);
+  // The connection came back during this visit: darts thrown meanwhile may be missing (phase 34).
+  const [gap, setGap] = useState(false);
+  const link = useRef<'none' | 'up' | 'lost'>('none');
   const seen = useRef(0);
   // Darts that came in while the "only N darts seen" question is open: held until it is answered, so order stays right.
   const [held, setHeld] = useState<readonly Action[]>([]);
@@ -52,6 +55,13 @@ export function CameraInput({ onDart, onUndo, disabled, target }: CameraInputPro
     tried.current = true;
     if (scorer.status === 'off' && settings.scorer) scorer.connect(settings.scorer, specOf(settings));
   }, [settings, scorer]);
+
+  useEffect(() => {
+    if (scorer.status === 'connected') {
+      if (link.current === 'lost') setGap(true);
+      link.current = 'up';
+    } else if (link.current === 'up') link.current = 'lost';
+  }, [scorer.status]);
 
   useEffect(() => { if (connected && target) scorer.sendAim(target); }, [connected, target, scorer]);
 
@@ -76,6 +86,7 @@ export function CameraInput({ onDart, onUndo, disabled, target }: CameraInputPro
       if (asking.current > 0) setHeld((h) => [...h, action]);
       else setQueue((q) => [...q, action]);
     } else if (m.type === 'takeout') {
+      setGap(false);
       if (asking.current > 0) return; // still waiting for the answer about the last visit
       setMissing(missedDarts(seen.current));
       seen.current = 0;
@@ -93,6 +104,7 @@ export function CameraInput({ onDart, onUndo, disabled, target }: CameraInputPro
   const pullOut = () => {
     if (scorer.source?.source === 'simulated') { scorer.takeout(); return; }
     // A real scorer reports its own takeout; this is the fallback when it missed one.
+    setGap(false);
     setMissing(missedDarts(seen.current));
     seen.current = 0;
     setMarks([]);
@@ -107,6 +119,7 @@ export function CameraInput({ onDart, onUndo, disabled, target }: CameraInputPro
       </div>
       <Dartboard readOnly marks={marks} onDart={() => {}} label="Darts seen by the camera" />
       {check && !correcting && <p className="small warn" role="note">Check this dart: the camera read it as {check}, but isn't sure.</p>}
+      {gap && <p className="small warn" role="note">The connection was lost for a moment. Check that all darts of this visit are in.</p>}
       {note && <p className="small muted">{note}</p>}
       {missing > 0 && !correcting && (
         <div className="camera-missing" role="group" aria-label="Darts not seen">

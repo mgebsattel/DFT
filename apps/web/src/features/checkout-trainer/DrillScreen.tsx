@@ -11,6 +11,7 @@ import { RouteChips } from '../../components/RouteChips';
 import { RouteExplainer } from '../../components/RouteExplainer';
 import { SessionThrows } from '../../components/ThrowReport';
 import { useRepos } from '../../app/repos';
+import { KeepAwake } from '../../app/KeepAwake';
 import { navigate } from '../../app/router';
 import { describeConfig } from './describe';
 import { DecisionTree } from '../explore/DecisionTree';
@@ -69,7 +70,7 @@ export function DrillScreen({ id }: { id: string }) {
       </div>
 
       {round ? (
-        <Feedback round={round} config={cfg} onNext={() => setFeedbackFor(null)} onUndo={() => dispatch({ type: 'undo' })} />
+        <><KeepAwake /><Feedback round={round} config={cfg} onNext={() => setFeedbackFor(null)} onUndo={() => dispatch({ type: 'undo' })} /></>
       ) : state.current ? (
         cfg.style === 'quiz' ? (
           <QuizRound cfg={cfg} state={state} draft={draft} setDraft={setDraft} dispatch={dispatch} why={why} setWhy={setWhy} />

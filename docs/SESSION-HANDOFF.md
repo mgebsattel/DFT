@@ -1,6 +1,6 @@
-# DFT – session handoff (2026-12-22)
+# DFT – session handoff (2026-12-23)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§48.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§49.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 405 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–33 done, phase 5 is
+- **Checks:** 423 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–34 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -101,9 +101,11 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 31 | Safe saving (settings patches, failed-save note, error boundary, damaged sessions) and a 4× faster leg engine (§46) |
 | 32 | Strategy preview with your real scatter; preview and finish map in a worker; sessions read once; pages on demand (§47) |
 | 33 | Tablet landscape: input beside the scores in games, other pages in columns (§48) |
+| 34 | Screen stays on while you play; the camera scorer reconnects by itself; React declared in `apps/web` (§49) |
 
 ### Notes on recent work
 
+- **Phase 34:** a play screen that doesn't use `PlayArea` needs `<KeepAwake />`. The user still has to confirm on the iPad that the screen stays on (installed app: iPadOS 18.4 or newer).
 - **Wide layout (phase 33):** play screens go through `PlayArea`; pages in two halves use `.split`. All wide rules sit in one media query at the end of `styles.css`; everything outside it is the phone layout.
 - **Sessions (phase 32):** the app's `repos.sessions.list()` comes from memory after the first read. Don't change the rows; writes that bypass the app's repositories need `refresh()`. New slow analyses go into `workers/tasks.ts`.
 - **Settings (phase 31):** change them with `settings.update({ field })` or the patch function from `useSettings()`, never `save({ ...settings, … })`. `save` is for imports. A new mode must be added to `MODES` in `packages/modes/src/readable.ts`.
@@ -174,7 +176,7 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 
 ### Other ideas (not agreed yet)
 
-- **From the review (2026-12-22):** `react` isn't declared in `apps/web`; adding a mode touches about 10 files; no screen wake lock; the camera doesn't reconnect by itself.
+- **From the review (2026-12-22):** adding a mode touches about 10 files (the other three points are built as phase 34).
 - Default X01 player names from the active profile (shared games read "You v Sam" in the other profile's History).
 - Each player's own strategy in shared games (hints follow the profile that started the game).
 - Elliptical scatter for the computer opponent (it uses round scatter only).

@@ -12,6 +12,7 @@ import { SetupAdvicePanel } from '../../components/SetupAdvicePanel';
 import { SessionThrows } from '../../components/ThrowReport';
 import { Stepper } from '../../components/Stepper';
 import { useRepos } from '../../app/repos';
+import { KeepAwake } from '../../app/KeepAwake';
 import { navigate } from '../../app/router';
 import { strategyConfig } from '../../app/profile';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
@@ -124,7 +125,7 @@ export function SetupScreen({ id }: { id: string }) {
         <span className="score-pill">Round {progress} · ✓ {summary.successes}</span>
       </div>
       {round ? (
-        <SetupFeedback round={round} config={cfg} onNext={() => setFeedbackFor(null)} onUndo={() => dispatch({ type: 'undo' })} />
+        <><KeepAwake /><SetupFeedback round={round} config={cfg} onNext={() => setFeedbackFor(null)} onUndo={() => dispatch({ type: 'undo' })} /></>
       ) : state.current ? (
         cfg.style === 'quiz' ? (
           <PlayArea input={<DartPad disabled={draft.length >= 3} onDart={(l) => setDraft([...draft, l])} />}>

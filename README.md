@@ -48,7 +48,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 - **Your legs (X01):** whether you start legs strongly or need time to settle (first 9 against your later scoring darts), and how many darts you need at the double per leg, week by week.
 - **Where to aim:** the board coloured by what each spot is worth with your scatter, for points or for any finish, with your best spot marked.
 - **Session curve:** how your darts hold up through a practice, against what your scatter predicts: whether you need a warm-up, when you tire, and a session length that suits you.
-- **Camera input (preparation):** Camera as a third way to enter darts, next to Pad and Board, for a future automatic scorer with cameras by the board. Connect it on the Camera page (`#/camera`). Until the hardware exists, a simulated scorer throws with your scatter. The message format for the scorer is in [docs/SCORER-PROTOCOL.md](docs/SCORER-PROTOCOL.md); `npm run scorer-sim` runs a stand-in on your network.
+- **Camera input (preparation):** Camera as a third way to enter darts, next to Pad and Board, for a future automatic scorer with cameras by the board. Connect it on the Camera page (`#/camera`). A lost connection comes back by itself. Until the hardware exists, a simulated scorer throws with your scatter. The message format for the scorer is in [docs/SCORER-PROTOCOL.md](docs/SCORER-PROTOCOL.md); `npm run scorer-sim` runs a stand-in on your network.
 - **Leg timeline (X01):** after a game, each player's score left visit by visit, leg by leg: who threw first, who led and for how many rounds, and how the leg was won.
 - **Visits and darts:** how your scoring visits spread (under 26 to 180), points per dart, and whether your third dart fades, measured against what your scatter predicts for the targets.
 - **Compare two periods:** last 30 days against the 30 before (or any dates) for scoring, doubles, checkouts and scatter, with whether each change is more than chance. Doubles and checkouts are judged against what your scatter predicts for what you played, so an easier mix doesn't count as progress.
@@ -61,7 +61,7 @@ Current state for developers: [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md)
 
 1. Open https://mgebsattel.github.io/DFT/ on the phone.
 2. Install it:
-   - iPhone and iPad (Safari): Share → **Add to Home Screen**. On an iPad in landscape the app uses two columns.
+   - iPhone and iPad (Safari): Share → **Add to Home Screen**. On an iPad in landscape the app uses two columns. The screen stays on while you play (in the installed app from iOS/iPadOS 18.4).
    - Android (Chrome): menu → **Install app**.
 
 It then starts full screen and works without internet. New versions load by themselves the next time the app
@@ -128,7 +128,7 @@ npm run progress
 ```
 
 - `npm test` runs every test: the regression suite, the roadmap specs and the route-quality ratchet.
-- `npm run progress` reports each roadmap phase (0–33) and the route quality against the reference chart.
+- `npm run progress` reports each roadmap phase (0–34) and the route quality against the reference chart.
 
 | Folder | Contents |
 |---|---|

@@ -12,6 +12,11 @@ DFT records its darts. DFT does the scoring itself. The scorer only reports **wh
   points to the Pi on your local network. `ws://` works when DFT itself is opened over plain http (from the Pi, or
   `npm run dev` on a computer).
 
+- **Reconnecting:** when the connection drops, DFT connects again by itself (after 1, 2, 4, 8, then every 15 seconds, and
+  at once when the app comes back to the front). After a reconnect the scorer may send the darts of the current visit
+  again if they have an `id`; that fills in the ones DFT missed. Without that, DFT asks the player to check the visit.
+- DFT has no heartbeat. A scorer that loses power without closing the connection may look connected until the browser notices.
+
 ## Coordinates
 
 Board millimetres, as on a regulation board:
@@ -35,7 +40,7 @@ Report the position of the **tip**, where the dart enters the board. DFT works o
 | Message | When |
 |---|---|
 | `{"type":"hello","name":"Pi scorer","protocol":1}` | Right after a client connects. |
-| `{"type":"dart","x":-4.2,"y":101.7,"confidence":0.93,"id":"v12-d2"}` | A new dart is in the board. `confidence` (0–1) and `id` are optional. Below 0.6, DFT asks the player to check the dart. A repeated `id` is ignored, so the scorer may resend a dart safely. |
+| `{"type":"dart","x":-4.2,"y":101.7,"confidence":0.93,"id":"1766480400-v12-d2"}` | A new dart is in the board. `confidence` (0–1) and `id` are optional. Below 0.6, DFT asks the player to check the dart. A repeated `id` is ignored, so the scorer may resend a dart safely. Never use an `id` again for another dart, not even after a restart: DFT would ignore that dart. Starting ids with the start time is enough. |
 | `{"type":"takeout"}` | The darts were pulled out: the visit is over. If fewer than 3 darts were reported, DFT asks whether the others missed. |
 | `{"type":"error","message":"Camera 2 lost"}` | Something is wrong; DFT shows the message. |
 

@@ -37,7 +37,7 @@ export function Camera() {
 
   const problem = source === 'network' ? scorerUrlProblem(url, window.location.protocol) : null;
   const blocked = source === 'network' && !!problem && !/may/.test(problem);
-  const live = scorer.status === 'connected' || scorer.status === 'connecting';
+  const live = scorer.status === 'connected' || scorer.status === 'connecting' || scorer.status === 'reconnecting';
 
   function connect() {
     const chosen = source === 'simulated' ? { source } : { source, url: url.trim() };

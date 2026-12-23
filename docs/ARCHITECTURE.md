@@ -1,6 +1,6 @@
 # DFT – Darts Finish Trainer: Design & Architecture Proposal
 
-> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–33 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§48).
+> Status: written as the proposal on 2026-12-16, kept as the design reference. Phases 0–34 are built (phase 5 except live sync); what each one delivered is in its status section (§14, §16–§49).
 
 ## 1. Goals
 
@@ -303,6 +303,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **31 – Safe saving & faster leg engine** ✅ | Settings change field by field, so two changes can't undo each other; a note with "Try again" when darts can't be saved; a broken page keeps the menu; damaged sessions are left out of imports and can be deleted in History; leg engine about 4× faster, and right for a score of 1 in straight out |
 | **32 – True preview & less work per page** ✅ | The Strategy preview uses the scatter the advice uses; preview and finish map run in a worker; sessions are read from the device once; backup file only when due; analysis pages load when opened |
 | **33 – Tablet landscape layout** ✅ | On an iPad in landscape (and on computers) games show scores and hints on the left and the input on the right, without scrolling; the other pages use two or three columns; phones unchanged |
+| **34 – Screen stays on, camera reconnects** ✅ | The screen doesn't dim or lock during a game or drill; a lost camera scorer connection comes back by itself, with a note to check the visit; `apps/web` declares React |
 
 ## 13. Key design decisions (summary)
 
@@ -1111,3 +1112,19 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Turning the installed app** is allowed: the manifest's `orientation` is `any` (it was `portrait`).
 - **Checked in the browser** (Chromium): all ten play screens at 1024×650 with pad and board fit without scrolling; the main pages at 1180×760; page heights at phone width equal to before on 27 pages; 932×430 and 820×1180 keep the phone layout. Not checked on a real iPad.
 - **Specs.** `apps/web/test/phase-33-ui.test.tsx`.
+
+## 49. Phase 34 status (2026-12-23)
+
+**Screen stays on, camera reconnects.** The practical fixes left from the project review.
+
+- **Screen** (`apps/web/src/app/KeepAwake.tsx`). `PlayArea` and the feedback between rounds render `<KeepAwake />`, which holds a screen wake lock. Setups, summaries and all other pages don't.
+  - The system drops the lock in the background; it is asked for again when the app is back in front. If the browser refuses (low battery, or no tap yet), the next tap asks again.
+  - After 15 minutes without a tap or a camera dart the lock is released, so a forgotten game doesn't drain the battery.
+  - It needs https (or localhost). In the installed app it needs iOS/iPadOS 18.4 or newer: before that, WebKit ignored the lock in Home Screen apps (WebKit bug 254545).
+- **Camera connection** (`apps/web/src/app/scorer.tsx`). A network scorer that drops, or isn't on yet, is tried again after 1, 2, 4, 8 and then every 15 s, and at once when the app comes back to the front or the network returns. An attempt without an answer ends after 10 s. "Disconnect" stops it. An address the browser refuses isn't tried again.
+  - The list of dart ids survives a reconnect, so a scorer may send the visit's darts again. Ids must therefore never be reused, even after a restart (`docs/SCORER-PROTOCOL.md`). `npm run scorer-sim` repeated them after a reconnect; fixed.
+  - After a gap, the Camera input asks you to check the visit until the darts are pulled out.
+  - Known limit: no heartbeat, so a scorer that loses power may look connected until the browser notices.
+- **Dependencies.** `react` and `react-dom` are declared in `apps/web`. They were only installed because the test library needs them.
+- **Checked in the browser:** a dropped connection and a scorer restart in an X01 game, with darts recorded after both; the lock taken on starting a game and given back on leaving, in Chromium. Not checked on a real iPad or phone.
+- **Specs.** `tests/roadmap/phase-34-reliable.test.ts` and `apps/web/test/phase-34-ui.test.tsx`.

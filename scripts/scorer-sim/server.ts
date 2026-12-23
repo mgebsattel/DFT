@@ -70,6 +70,7 @@ export function startScorerSim(o: ScorerSimOptions): Promise<ScorerSim> {
   const { spec, auto = true, dartMs = 1500, takeoutMs = 2500, bounceRate = 0.03, log = () => {} } = o;
   const seed = o.seed ?? Date.now();
   const sockets = new Set<Duplex>();
+  let connections = 0; // only goes up: a seed used twice would repeat dart ids, and the app ignores those
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let rng = (seed ^ 0x5bd1e995) >>> 0;
   const rand = () => { const r = nextRandom(rng); rng = r.state; return r.value; };
@@ -84,7 +85,7 @@ export function startScorerSim(o: ScorerSimOptions): Promise<ScorerSim> {
     sockets.add(socket);
     log(`connected (${sockets.size})`);
 
-    const scorer = createSimulatedScorer({ spec, seed: seed + sockets.size });
+    const scorer = createSimulatedScorer({ spec, seed: seed + ++connections });
     let aim = 'T20';
     let inVisit = 0;
     let open = true;
