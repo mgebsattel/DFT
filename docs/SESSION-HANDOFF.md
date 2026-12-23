@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-23)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§55.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§56.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 581 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–40 done, phase 5 is
+- **Checks:** 595 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–41 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -108,11 +108,13 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 38 | One plan panel (route, Why?, If I miss?, aim) in X01, 121, the duel and both trainers (§53) |
 | 39 | Rematch with one tap, set-up pages that remember, resume from Home and Play (§54) |
 | 40 | Cricket: suggested aim, computer opponent, linked profiles, bests; saved out rule on the 121 and duel pages; Insights' warm-up from the Session curve (§55) |
+| 41 | Achievements: counters for combinations, high finishes, 9–18 darters and double/double, on Stats and `#/achievements` (§56) |
 
 ### Notes on recent work
 
 - **Practice (phase 37):** offer practice with `PracticeButton` / `PracticeCard` and the makers in `training/practice.ts`; start it only through `startPractice`. A new mode adds its case to `nextPractice`. On `.aim-page` put new content inside a card: loose elements break the wide layout's columns.
 - **Your visits and aims (phase 36):** analyses read visits from `yourVisits` (`analysis/your-visits.ts`), not from their own replays; a new mode adds its case there. Screens that suggest an aim use `useOwnAim` with `PlanPanel` (phase 38), and get the plan from `planFor`: its first aim is stored with each dart, so don't change what it returns lightly.
+- **Achievements (phase 41)** read visits from `analysis/achievements.ts`, not from `yourVisits`: a new mode with visits at the board adds its case in both.
 - **Cricket's aim (phase 40):** the weights in `cricket-aim.ts` were tuned by simulated games. After a change, compare it with the old version over 2,000 games at 7, 17 and 28 mm, and look at positions near the end: a win rate alone hid that it scored on 18 instead of going for the winning bull.
 - **A game with several players (phase 40)** uses `useLineUp` on its set-up page and stores results per seat in its summary.
 - **Set-ups and rematches (phase 39):** a new mode's set-up page goes in `LastSetup` (store the choices, not the config), its end screen uses `Again`, and it is added to `GAMES` in `app/practice.ts` and, if its config holds a strategy, a seed or a starter, to `rematchConfig`.

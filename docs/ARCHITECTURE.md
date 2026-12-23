@@ -310,6 +310,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **38 – One plan panel in every finishing mode** ✅ | X01, 121, the finish duel and both trainers at the board share one panel: route or set-up, "Why?", "If I miss?" and the aim; X01's "Why?" opens in the game |
 | **39 – Quicker restarts** ✅ | "Play again", "Rematch" and "Train again" start at once; set-up pages open the way you left them; unfinished sessions can be resumed from Home and Play |
 | **40 – Cricket** ✅ | A suggested aim, a computer opponent, linked profiles, bests and rematch for Cricket; the saved out rule on the 121 and duel pages; one warm-up verdict |
+| **41 – Achievements** ✅ | A block on Stats and a page (`#/achievements`) with counters: treble and bull combinations, high finishes, 9–18 darters, double/double finishes |
 
 ## 13. Key design decisions (summary)
 
@@ -1235,3 +1236,18 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **On a phone** the marks table has lower rows, so the pad's 15–20 are on screen without scrolling, and the hint keeps one line, so the pad doesn't move between darts.
 - **Checked in the browser:** at 390×844 a whole game against the computer (hint, own aim, undo, Resume, end, rematch) and the duel page; at 1024×690 the game page. The linked game, bests, the 121 page and Insights are covered by tests only. Not checked: a real phone or iPad.
 - **Specs.** `tests/roadmap/phase-40-cricket.test.ts` and `apps/web/test/phase-40-ui.test.tsx`.
+
+## 56. Phase 41 status (2026-12-23)
+
+**Achievements**, asked for by the user: a block with four counters on top of Stats, and a page (`#/achievements`) with every single one.
+
+- **What counts** (`packages/modes/src/analysis/achievements.ts`, `achievements`):
+  - **Combinations:** whole visits of T20, T19, T18, T17, T16 and the inner bull, in any order: 56 of them.
+  - **High finishes:** checkouts from 100, by the score at the start of the visit. The list holds the 64 finishes double out allows, plus any made under another out rule.
+  - **9–18 darters:** legs of 501 with double out that you won.
+  - **Double/double finishes:** checkouts whose last two darts are both doubles, listed by pair. The bull is a double.
+- **Its own list of visits,** wider than `yourVisits`: Cricket, set-up drills at the board and finishes over 6 or 9 darts count too, because nothing is compared with a prediction. Never simulated darts, the computer's or an opponent's. "Only X01" leaves everything else out.
+- **Visits entered as a total** have no single darts. A total that only one set of three darts makes (180, 177, 170 …) still counts as its combination; the page says how many visits stay unknown.
+- Nothing is stored: the counters are worked out from the sessions (cached per session), so they cover all games from before too, and deleting a session takes its counts away.
+- **Checked in the browser** with sample games: the Stats block and the page at 390×844, the page at 1024×690. Not checked: a real phone or iPad.
+- **Specs.** `tests/roadmap/phase-41-achievements.test.ts` and `apps/web/test/phase-41-ui.test.tsx`.

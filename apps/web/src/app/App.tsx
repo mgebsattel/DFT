@@ -33,6 +33,7 @@ const Compare = lazyPage(() => import('../features/compare/Compare').then((m) =>
 const YourBoard = lazyPage(() => import('../features/board/YourBoard').then((m) => m.YourBoard));
 const Visits = lazyPage(() => import('../features/visits/Visits').then((m) => m.Visits));
 const Curve = lazyPage(() => import('../features/curve/Curve').then((m) => m.Curve));
+const Achievements = lazyPage(() => import('../features/achievements/Achievements').then((m) => m.Achievements));
 const Legs = lazyPage(() => import('../features/legs/Legs').then((m) => m.Legs));
 const Camera = lazyPage(() => import('../features/camera/Camera').then((m) => m.Camera));
 const AimMap = lazyPage(() => import('../features/aim/AimMap').then((m) => m.AimMap));
@@ -80,6 +81,7 @@ export function App({ repos: stored }: { repos: Repositories }) {
     case 'visits': content = <Visits />; break;
     case 'curve': content = <Curve />; break;
     case 'aim': content = <AimMap />; break;
+    case 'achievements': content = <Achievements />; break;
     case 'legs': content = <Legs />; break;
     case 'camera': content = <Camera />; break;
     default: content = <Home />;
@@ -98,7 +100,7 @@ export function App({ repos: stored }: { repos: Repositories }) {
           <nav>
             <a href="#/play" className={['train', 'session', 'setup-train', 'setup', 'play', 'game'].includes(page) ? 'active' : ''}>Play</a>
             <a href="#/explore" className={page === 'explore' ? 'active' : ''}>Explore</a>
-            <a href="#/stats" className={page === 'stats' || page === 'insights' || page === 'finishes' || page === 'trends' || page === 'compare' || page === 'board' || page === 'visits' || page === 'curve' || page === 'aim' || page === 'legs' ? 'active' : ''}>Stats</a>
+            <a href="#/stats" className={page === 'stats' || page === 'insights' || page === 'finishes' || page === 'trends' || page === 'compare' || page === 'board' || page === 'visits' || page === 'curve' || page === 'aim' || page === 'legs' || page === 'achievements' ? 'active' : ''}>Stats</a>
             <a href="#/history" className={page === 'history' ? 'active' : ''}>History</a>
             <a href="#/strategy" className={page === 'strategy' ? 'active' : ''} aria-label="Strategy" title="Your strategy">⚙</a>
           </nav>

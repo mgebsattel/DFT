@@ -61,6 +61,7 @@ const PHASES: Record<number, string> = {
   38: 'One plan panel in every finishing mode',
   39: 'Quicker restarts',
   40: 'Cricket: aim, computer, profiles, bests',
+  41: 'Achievements',
 };
 
 const root = join(import.meta.dirname, '..');

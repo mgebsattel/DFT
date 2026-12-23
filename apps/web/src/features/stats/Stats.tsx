@@ -10,6 +10,7 @@ import { startPractice } from '../../app/practice';
 import { Segmented } from '../checkout-trainer/TrainerSetup';
 import { useSessions } from '../../app/progress';
 import { drillSessions, loadBoardFinishes } from './load';
+import { AchievementsBlock } from '../achievements/Achievements';
 import { GamesDashboard } from './GamesDashboard';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -44,6 +45,7 @@ export function Stats() {
   if (Object.keys(both.board).length + Object.keys(both.quiz).length === 0) {
     return (
       <div className="page stats-page">
+        <AchievementsBlock />
         <InsightsLink />
         <GamesDashboard />
         <h1>Your finishes</h1>
@@ -69,6 +71,7 @@ export function Stats() {
 
   return (
     <div className="page stats-page">
+      <AchievementsBlock />
       <InsightsLink />
       <GamesDashboard />
       <h1>Your finishes</h1>

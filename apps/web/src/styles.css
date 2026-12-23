@@ -807,3 +807,11 @@ button.link { background: none; border: none; padding: 0; color: var(--text); te
 @media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) and (display-mode: standalone) {
   :root { --bar: calc(4.9rem + env(safe-area-inset-top)); }
 }
+
+/* Phase 41: achievements. Grey until you have it. */
+.badges { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: 0.4rem; }
+.badges.narrow { grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); }
+.badge { display: grid; justify-items: center; gap: 0.1rem; padding: 0.4rem 0.3rem; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.badge-name { font-size: 0.85rem; white-space: nowrap; }
+.badge-sub { font-size: 0.72rem; }
+.badge.got { color: var(--text); border-color: var(--green); background: color-mix(in srgb, var(--green) 18%, transparent); }
