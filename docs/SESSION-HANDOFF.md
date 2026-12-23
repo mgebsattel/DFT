@@ -1,6 +1,6 @@
 # DFT – session handoff (2026-12-23)
 
-Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§52.
+Context for the next working session. Details per phase are in `docs/ARCHITECTURE.md` §14–§53.
 
 ## What DFT is
 
@@ -59,7 +59,7 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 
 ## State at the end of this session
 
-- **Checks:** 496 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–37 done, phase 5 is
+- **Checks:** 514 tests pass, 1 todo; typecheck and build pass. `npm run progress`: phases 0–4 and 6–38 done, phase 5 is
   15/16 (live sync, on hold by the user's choice); regression 65/65.
 - **Route quality:** the Standard engine agrees with the reference chart on 93.8% of finishes (152/162; that's the baseline).
 - **Tests under load:** a few slow specs (leg engine, skill explanations) take 5–10 s when the machine is busy and then hit
@@ -105,11 +105,12 @@ The build uses relative paths (`base: './'`). PNG icons come from `scripts/make-
 | 35 | Finish duel against the computer (`finish-duel`, §50) |
 | 36 | Every game counts (`yourVisits`), weak = below your scatter, X01 scoring line, own aim in every board mode (§51) |
 | 37 | Practice from every analysis page, Insights suggestion and finished session, through one start (§52) |
+| 38 | One plan panel (route, Why?, If I miss?, aim) in X01, 121, the duel and both trainers (§53) |
 
 ### Notes on recent work
 
 - **Practice (phase 37):** offer practice with `PracticeButton` / `PracticeCard` and the makers in `training/practice.ts`; start it only through `startPractice`. A new mode adds its case to `nextPractice`. On `.aim-page` put new content inside a card: loose elements break the wide layout's columns.
-- **Your visits and aims (phase 36):** analyses read visits from `yourVisits` (`analysis/your-visits.ts`), not from their own replays; a new mode adds its case there. Screens that suggest an aim use `useOwnAim` + `AimRow`.
+- **Your visits and aims (phase 36):** analyses read visits from `yourVisits` (`analysis/your-visits.ts`), not from their own replays; a new mode adds its case there. Screens that suggest an aim use `useOwnAim` with `PlanPanel` (phase 38), and get the plan from `planFor`: its first aim is stored with each dart, so don't change what it returns lightly.
 - **Computer darts (phase 35):** events with `bot: true`. Any new analysis must skip them. Code shared by X01 and the duel is in `features/games/computer.ts`.
 - **Phase 34:** a play screen that doesn't use `PlayArea` needs `<KeepAwake />`. The user still has to confirm on the iPad that the screen stays on (installed app: iPadOS 18.4 or newer).
 - **Wide layout (phase 33):** play screens go through `PlayArea`; pages in two halves use `.split`. All wide rules sit in one media query at the end of `styles.css`; everything outside it is the phone layout.
@@ -183,7 +184,7 @@ Already built from the same list (2026-12-17): routes from your doubles (15), fi
 ### Next phases (order proposed to the user on 2026-12-23; each needs their go)
 
 1. ~~Every analysis leads to practice~~ (built as phase 37).
-2. The same plan panel (route, Why, If I miss, set-up advice, own aim) in every finishing mode; X01's "Why?" still leaves the game.
+2. ~~The same plan panel in every finishing mode~~ (built as phase 38).
 3. Rematch with the same settings, remembered set-ups, resume from Home or Play.
 4. Cricket: aim, computer opponent, linked profiles, bests.
 

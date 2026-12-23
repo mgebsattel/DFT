@@ -4,19 +4,18 @@ import { SKILL_LEVELS, gaussianModel } from '@dft/core';
 import { duelBotDart, duelFinishes, finishDuel, strategyOptions, undoCount, type DuelPlayer, type DuelRound, type FinishDuelConfig } from '@dft/modes';
 import type { Settings } from '@dft/storage';
 import { NextPractice } from '../../components/Practice';
-import { AimRow, useOwnAim } from '../../components/AimRow';
+import { useOwnAim } from '../../components/AimRow';
+import { PlanPanel } from '../../components/PlanPanel';
 import { DartInput } from '../../components/DartInput';
 import { NewBests } from '../../components/NewBests';
 import { PlayArea } from '../../components/PlayArea';
 import { RouteChips } from '../../components/RouteChips';
-import { RouteExplainer } from '../../components/RouteExplainer';
 import { Stepper } from '../../components/Stepper';
 import { SessionThrows } from '../../components/ThrowReport';
 import { strategyConfig, useSettings } from '../../app/profile';
 import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
 import { PRESETS, Segmented } from '../checkout-trainer/TrainerSetup';
-import { DecisionTree } from '../explore/DecisionTree';
 import { evenOpponent, ratesText, useComputerThrows, useWarmLegEngine } from './computer';
 import { startGame, useGame } from './session';
 
@@ -103,8 +102,6 @@ const roundText = (r: DuelRound) => `${r.winner === 0 ? 'You' : 'The computer'} 
 
 export function FinishDuelScreen({ id }: { id: string }) {
   const { session, state, dispatch, events } = useGame(id, finishDuel);
-  const [why, setWhy] = useState(false);
-  const [tree, setTree] = useState(false);
   const cfg = state?.config;
   const turn = state?.current ?? null;
   const botTurn = turn?.player === 1;
@@ -113,8 +110,8 @@ export function FinishDuelScreen({ id }: { id: string }) {
     const hit = state && duelBotDart(state);
     if (hit) dispatch({ type: 'dart', hit, bot: true });
   });
-  const plan = state ? finishDuel.plan(state) : null;
-  const own = useOwnAim(plan?.[0]);
+  const plan = state ? finishDuel.advice(state) : null;
+  const own = useOwnAim(plan?.route[0]);
   if (session === undefined) return <div className="page"><p className="muted">Loading…</p></div>;
   if (!session || !state || !cfg) return <div className="page"><p>This game doesn't exist anymore.</p></div>;
 
@@ -166,7 +163,6 @@ export function FinishDuelScreen({ id }: { id: string }) {
     );
   }
 
-  const explanation = why || tree ? finishDuel.explainCurrent(state) : null;
   const last = state.history.at(-1);
   // Until a side has thrown in its visit, show the visit it threw before.
   const lastVisit = state.visits.at(-1);
@@ -202,22 +198,10 @@ export function FinishDuelScreen({ id }: { id: string }) {
           <span className="muted small">{shown.player === 0 ? 'You' : 'Computer'}{shown.bust ? ' · bust' : ''}</span>
           <RouteChips route={shown.darts} size="sm" placeholder="–" />
         </div>
-        <div className="plan aim-panel compact duel-plan">
-          <div className="aim-panel-row">
-          <span className="muted small">{botTurn ? 'The computer is throwing' : turn.thrown.length ? 'New plan' : 'Your plan'}</span>
-          {!botTurn && (
-            <>
-              <RouteChips route={plan} />
-              <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
-              <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
-            </>
-          )}
-          </div>
-          {!botTurn && <AimRow {...own.row} inHint />}
-        </div>
-        {why && explanation && <RouteExplainer explanation={explanation} />}
-        {why && !botTurn && !explanation && <p className="muted small">No finish with the darts left in this visit: leave a good one for the next.</p>}
-        {tree && explanation && <DecisionTree score={turn.remaining[0]} darts={turn.dartsLeft} opts={strategyOptions(cfg)} explanation={explanation} />}
+        <PlanPanel
+          plan={plan} message="The computer is throwing" steady score={turn.remaining[0]} darts={turn.dartsLeft} opts={strategyOptions(cfg)}
+          position={events.length} own={botTurn ? undefined : own}
+        />
       </PlayArea>
     </div>
   );

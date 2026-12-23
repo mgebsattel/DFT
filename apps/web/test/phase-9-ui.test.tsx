@@ -31,7 +31,7 @@ describe('Phase 9 – 121 in the app', () => {
 
     expect(await screen.findByLabelText('Target')).toHaveTextContent('121');
     expect(screen.getByLabelText('Remaining')).toHaveTextContent('121');
-    expect(screen.getByText('Plan')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Hint' })).toHaveTextContent(/^Checkout/);
     await dart(user, 'T20');
     expect(screen.getByLabelText('Remaining')).toHaveTextContent('61');
     await dart(user, 'S11');

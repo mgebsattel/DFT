@@ -7,7 +7,8 @@ import {
 import type { SessionRecord } from '@dft/storage';
 import { DartPad } from '../../components/DartPad';
 import { NextPractice } from '../../components/Practice';
-import { AimRow, useOwnAim } from '../../components/AimRow';
+import { useOwnAim } from '../../components/AimRow';
+import { PlanPanel } from '../../components/PlanPanel';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
 import { RouteExplainer } from '../../components/RouteExplainer';
@@ -28,7 +29,6 @@ export function DrillScreen({ id }: { id: string }) {
   /** Index of the finished round whose feedback is on screen. */
   const [feedbackFor, setFeedbackFor] = useState<number | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
-  const [why, setWhy] = useState(false);
 
   useEffect(() => {
     void sessions.get(id).then((s) => setSession((s as DrillSession | undefined) ?? null));
@@ -54,7 +54,6 @@ export function DrillScreen({ id }: { id: string }) {
     const updated: DrillSession = { ...s, events, updatedAt: Date.now(), finished: checkoutDrill.isFinished(next), summary: checkoutDrill.summary(next) };
     setSession(updated);
     sessions.save(updated).catch(() => {}); // SaveNotice says so and can try again
-    setWhy(false);
     if (next.history.length > state!.history.length) setFeedbackFor(next.history.length - 1);
     else setFeedbackFor(null);
   }
@@ -75,11 +74,11 @@ export function DrillScreen({ id }: { id: string }) {
         <><KeepAwake /><Feedback round={round} config={cfg} onNext={() => setFeedbackFor(null)} onUndo={() => dispatch({ type: 'undo' })} /></>
       ) : state.current ? (
         cfg.style === 'quiz' ? (
-          <QuizRound cfg={cfg} state={state} draft={draft} setDraft={setDraft} dispatch={dispatch} why={why} setWhy={setWhy} />
+          <QuizRound cfg={cfg} state={state} draft={draft} setDraft={setDraft} dispatch={dispatch} />
         ) : cfg.style === 'sim' ? (
           <SimRound cfg={cfg} state={state} dispatch={dispatch} />
         ) : (
-          <BoardRound cfg={cfg} state={state} showPlan={showPlan} setShowPlan={setShowPlan} dispatch={dispatch} why={why} setWhy={setWhy} />
+          <BoardRound cfg={cfg} state={state} position={session.events.length} showPlan={showPlan} setShowPlan={setShowPlan} dispatch={dispatch} />
         )
       ) : (
         <><Summary state={state} session={session} />{session && state.config.style === 'board' && <SessionThrows session={session} />}</>
@@ -103,7 +102,7 @@ function draftLeft(score: number, draft: readonly string[], darts: number, outRu
   return `${left} left · ${inHand} dart${inHand === 1 ? '' : 's'} in hand`;
 }
 
-function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; draft: string[]; setDraft(d: string[]): void; dispatch(e: DrillEvent): void; why: boolean; setWhy(v: boolean): void }) {
+function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; draft: string[]; setDraft(d: string[]): void; dispatch(e: DrillEvent): void }) {
     const cur = p.state.current!;
     const full = p.draft.length >= p.cfg.dartsPerVisit;
     const submit = () => {
@@ -129,12 +128,11 @@ function QuizRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; dra
     );
   }
 
-function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; showPlan: boolean; setShowPlan(v: boolean): void; dispatch(e: DrillEvent): void; why: boolean; setWhy(v: boolean): void }) {
+function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; position: number; showPlan: boolean; setShowPlan(v: boolean): void; dispatch(e: DrillEvent): void }) {
     const cur = p.state.current!;
-    const plan = checkoutDrill.plan(p.state);
-    const own = useOwnAim(plan?.[0]);
-    const [tree, setTree] = useState(false);
-    const explanation = p.why || tree ? checkoutDrill.explainCurrent(p.state) : null;
+    const plan = checkoutDrill.advice(p.state);
+    // Hidden plan and no finish left: you can't know the leave it would aim for, so no aim is suggested.
+    const own = useOwnAim(p.showPlan ? plan?.route[0] : checkoutDrill.plan(p.state)?.[0]);
     return (
       <PlayArea input={(
         <DartInput
@@ -155,26 +153,10 @@ function BoardRound(p: { cfg: CheckoutDrillConfig; state: CheckoutDrillState; sh
           </div>
           {cur.thrown.length > 0 && <div className="thrown"><RouteChips route={cur.thrown.slice(-(p.cfg.dartsPerVisit - cur.dartsLeft) || cur.thrown.length)} size="sm" /></div>}
         </div>
-        <div className="plan aim-panel compact">
-          <div className="aim-panel-row">
-          {p.showPlan ? (
-            <>
-              <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
-              <RouteChips route={plan} placeholder="No finish this visit: leave a good score" />
-            </>
-          ) : (
-            <span className="muted small">Plan hidden</span>
-          )}
-          <button className="ghost small" onClick={() => p.setShowPlan(!p.showPlan)}>{p.showPlan ? 'Hide' : 'Show'}</button>
-          <button className="ghost small" onClick={() => p.setWhy(!p.why)} aria-expanded={p.why}>Why?</button>
-          <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
-          </div>
-          <AimRow {...own.row} inHint secret={!p.showPlan} />
-        </div>
-        {p.why && explanation && <RouteExplainer explanation={explanation} />}
-        {tree && explanation && (
-          <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(p.cfg)} explanation={explanation} />
-        )}
+        <PlanPanel
+          plan={plan} score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(p.cfg)} own={own}
+          position={p.position} hide={{ hidden: !p.showPlan, onToggle: () => p.setShowPlan(!p.showPlan) }}
+        />
       </PlayArea>
     );
 }

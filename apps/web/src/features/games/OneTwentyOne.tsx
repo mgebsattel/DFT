@@ -2,18 +2,17 @@
 import { useState } from 'react';
 import { oneTwentyOne, type OneTwentyOneConfig, type OneTwentyOneState } from '@dft/modes';
 import { NextPractice } from '../../components/Practice';
-import { AimRow, useOwnAim } from '../../components/AimRow';
+import { useOwnAim } from '../../components/AimRow';
+import { PlanPanel } from '../../components/PlanPanel';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
-import { RouteExplainer } from '../../components/RouteExplainer';
 import { SessionThrows } from '../../components/ThrowReport';
 import { Stepper } from '../../components/Stepper';
 import { useRepos } from '../../app/repos';
 import { navigate } from '../../app/router';
-import { strategyConfig, useSettings } from '../../app/profile';
+import { strategyConfig } from '../../app/profile';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { strategyOptions } from '@dft/modes';
-import { DecisionTree } from '../explore/DecisionTree';
 import { NewBests } from '../../components/NewBests';
 import { startGame, useGame } from './session';
 import { PlayArea } from '../../components/PlayArea';
@@ -70,12 +69,9 @@ function lastText(s: OneTwentyOneState): string | null {
 }
 
 export function OneTwentyOneScreen({ id }: { id: string }) {
-  const { session, state, dispatch, canUndo } = useGame(id, oneTwentyOne);
-  const [why, setWhy] = useState(false);
-  const [tree, setTree] = useState(false);
-  const [settings] = useSettings();
-  const plan = state ? oneTwentyOne.plan(state) : null;
-  const own = useOwnAim(plan?.[0]);
+  const { session, state, dispatch, canUndo, events } = useGame(id, oneTwentyOne);
+  const plan = state ? oneTwentyOne.advice(state) : null;
+  const own = useOwnAim(plan?.route[0]);
   if (session === undefined) return <div className="page"><p className="muted">Loading…</p></div>;
   if (!session || !state) return <div className="page"><p>This game doesn't exist anymore.</p></div>;
   const c = state.config;
@@ -121,7 +117,6 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
       </div>
     );
   }
-  const explanation = why || tree ? oneTwentyOne.explainCurrent(state) : null;
   const inVisit = 3 - cur.dartsLeft;
   const last = lastText(state);
   return (
@@ -152,18 +147,7 @@ export function OneTwentyOneScreen({ id }: { id: string }) {
           </div>
           {inVisit > 0 && <div className="thrown"><RouteChips route={cur.thrown.slice(-inVisit)} size="sm" /></div>}
         </div>
-        <div className="plan aim-panel compact">
-          <div className="aim-panel-row">
-            <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
-            <RouteChips route={plan} placeholder="No finish this visit: leave a good score" />
-            <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
-            <button className="ghost small" onClick={() => setTree(!tree)} aria-expanded={tree}>If I miss?</button>
-          </div>
-          <AimRow {...own.row} inHint />
-        </div>
-        {why && explanation && <RouteExplainer explanation={explanation} />}
-        {why && !explanation && <p className="muted small">No finish with the darts left in this visit: score so the next visit starts on a finish.</p>}
-        {tree && explanation && settings && <DecisionTree score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(c)} explanation={explanation} />}
+        <PlanPanel plan={plan} score={cur.remaining} darts={cur.dartsLeft} opts={strategyOptions(c)} position={events.length} own={own} />
       </PlayArea>
     </div>
   );

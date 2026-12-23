@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { adviseSetup, describeLeave, judgeSetup, label, parseSegments } from '@dft/core';
+import { adviseSetup, describeLeave, judgeSetup, parseSegments } from '@dft/core';
 import {
   DEFAULT_SETUP_CONFIG, replay, setupDrill, setupPool, setupStrategy,
   type SetupDrillConfig, type SetupDrillState, type SetupEvent, type SetupRound,
 } from '@dft/modes';
-import { newSessionId, type SessionRecord } from '@dft/storage';
+import type { SessionRecord } from '@dft/storage';
 import { DartPad } from '../../components/DartPad';
-import { AimRow, useOwnAim } from '../../components/AimRow';
+import { useOwnAim } from '../../components/AimRow';
+import { PlanPanel } from '../../components/PlanPanel';
 import { DartInput } from '../../components/DartInput';
 import { RouteChips } from '../../components/RouteChips';
 import { SetupAdvicePanel } from '../../components/SetupAdvicePanel';
@@ -15,7 +16,6 @@ import { Stepper } from '../../components/Stepper';
 import { useRepos } from '../../app/repos';
 import { KeepAwake } from '../../app/KeepAwake';
 import { navigate } from '../../app/router';
-import { strategyConfig } from '../../app/profile';
 import { RoundsField, Segmented } from '../checkout-trainer/TrainerSetup';
 import { PlayArea } from '../../components/PlayArea';
 import { NextPractice } from '../../components/Practice';
@@ -91,7 +91,6 @@ export function SetupScreen({ id }: { id: string }) {
   const [session, setSession] = useState<SetupSession | null | undefined>(undefined);
   const [feedbackFor, setFeedbackFor] = useState<number | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
-  const [why, setWhy] = useState(false);
 
   useEffect(() => { void sessions.get(id).then((s) => setSession((s as SetupSession | undefined) ?? null)); }, [id, sessions]);
   const state = useMemo(() => (session ? replay(setupDrill, session.config, session.events) : null), [session]);
@@ -106,7 +105,6 @@ export function SetupScreen({ id }: { id: string }) {
     const updated: SetupSession = { ...s, events, updatedAt: Date.now(), finished: setupDrill.isFinished(next), summary: setupDrill.summary(next) };
     setSession(updated);
     sessions.save(updated).catch(() => {}); // SaveNotice says so and can try again
-    setWhy(false);
     setFeedbackFor(next.history.length > state!.history.length ? next.history.length - 1 : null);
   }
 
@@ -138,7 +136,7 @@ export function SetupScreen({ id }: { id: string }) {
             </div>
           </PlayArea>
         ) : (
-          <BoardSetup state={state} why={why} setWhy={setWhy} dispatch={dispatch} />
+          <BoardSetup state={state} position={session.events.length} dispatch={dispatch} />
         )
       ) : (
         <><SetupSummary state={state} session={session} />{session && state.config.style === 'board' && <SessionThrows session={session} />}</>
@@ -147,10 +145,10 @@ export function SetupScreen({ id }: { id: string }) {
   );
 }
 
-function BoardSetup({ state, why, setWhy, dispatch }: { state: SetupDrillState; why: boolean; setWhy(v: boolean): void; dispatch(e: SetupEvent): void }) {
+function BoardSetup({ state, position, dispatch }: { state: SetupDrillState; position: number; dispatch(e: SetupEvent): void }) {
   const cur = state.current!;
-  const advice = setupDrill.adviceNow(state)!;
-  const own = useOwnAim(advice.aims[0] && label(advice.aims[0]));
+  const plan = setupDrill.advice(state);
+  const own = useOwnAim(plan?.route[0]);
   return (
     <PlayArea input={(
       <DartInput
@@ -168,16 +166,7 @@ function BoardSetup({ state, why, setWhy, dispatch }: { state: SetupDrillState; 
         </div>
         {cur.thrown.length > 0 && <div className="thrown"><RouteChips route={cur.thrown} size="sm" /></div>}
       </div>
-      <div className="plan aim-panel compact">
-        <div className="aim-panel-row">
-        <span className="muted small">{cur.thrown.length ? 'New plan' : 'Plan'}</span>
-        <RouteChips route={advice.aims.map(label)} />
-        <span className="muted small">{advice.leave === 0 ? '→ out' : `→ ${advice.leave}`}</span>
-        <button className="ghost small" onClick={() => setWhy(!why)} aria-expanded={why}>Why?</button>
-        </div>
-        <AimRow {...own.row} inHint />
-      </div>
-      {why && <SetupAdvicePanel advice={advice} />}
+      <PlanPanel plan={plan} score={cur.remaining} darts={cur.dartsLeft} opts={setupStrategy(state.config)} own={own} position={position} />
     </PlayArea>
   );
 }

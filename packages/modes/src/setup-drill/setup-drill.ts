@@ -2,8 +2,9 @@
  * Setup trainer: start on a score you can't finish (above 170, or a bogey number) and use one
  * visit to leave yourself a good finish.
  */
+import { setupPlan, type VisitPlan } from '../visit-plan';
 import {
-  STANDARD_PROFILE, adviseSetup, throwModelFor, type ThrowSpec, canFinish, customProfile, judgeSetup, label, leaveValue, parseSegment, throwDart,
+  adviseSetup, type ThrowSpec, canFinish, judgeSetup, label, leaveValue, parseSegment, throwDart,
   type EvaluatorId, type OutRule, type Segment, type SetupAdvice, type StrategyOptions,
 } from '@dft/core';
 import { strategyFrom } from '../checkout-drill/checkout-drill';
@@ -113,6 +114,8 @@ export type SetupDrill = Omit<GameMode<SetupDrillConfig, SetupDrillState, SetupE
   /** Advised aims from the current situation (re-planned after every dart). */
   plan(state: SetupDrillState): readonly string[] | null;
   adviceNow(state: SetupDrillState): SetupAdvice | null;
+  /** The same advice as a plan (phase 38). It stays the set-up advice, also with a throw model: rounds are graded by the leave. */
+  advice(state: SetupDrillState): VisitPlan | null;
 };
 
 export const setupDrill: SetupDrill = {
@@ -183,6 +186,11 @@ export const setupDrill: SetupDrill = {
   plan(state) {
     const cur = state.current;
     return cur ? labels(adviseSetup(cur.remaining, cur.dartsLeft, setupStrategy(state.config)).aims) : null;
+  },
+
+  advice(state) {
+    const a = setupDrill.adviceNow(state);
+    return a && setupPlan(a);
   },
 
   adviceNow(state) {

@@ -3,8 +3,9 @@
  * Darts are entered one at a time; a visit ends after 3 darts, a bust or a checkout. A visit can also be entered
  * as its total (phase 8): then the single darts are unknown, and stats that need them skip that visit.
  */
+import { planFor, type VisitPlan } from '../visit-plan';
 import {
-  LEG_MAX_SCORE, adviseLeg, adviseSetup, applyDart, bestRoute, canFinish, customProfile, isVisitScore, throwModelFor, type ThrowSpec, isDouble, isTreble, label, parseSegment, scoreOf,
+  applyDart, canFinish, isVisitScore, type ThrowSpec, isDouble, isTreble, label, parseSegment, scoreOf,
   type EvaluatorId, type InRule, type OutRule, type Segment, type StrategyOptions,
 } from '@dft/core';
 import { strategyFrom } from '../checkout-drill/checkout-drill';
@@ -194,6 +195,8 @@ export type X01Hint =
 export type X01 = GameMode<X01Config, X01State, X01Event> & {
   /** What to aim for now: the checkout route, set-up aims, or just score. */
   hint(state: X01State): X01Hint | null;
+  /** The plan with what explains it; null before you are in and after the game. */
+  advice(state: X01State): VisitPlan | null;
 };
 
 export const x01: X01 = {
@@ -263,22 +266,17 @@ export const x01: X01 = {
     };
   },
 
+  advice(s) {
+    const p = s.players[s.current]!;
+    if (s.winner !== null || !p.opened) return null;
+    return planFor(x01Strategy(s.config), { remaining: p.remaining, dartsLeft: 3 - s.visit.darts.length, visitStart: s.visit.start, more: true });
+  },
+
   hint(s) {
     if (s.winner !== null) return null;
-    const p = s.players[s.current]!;
-    if (!p.opened) return { kind: 'score' };
-    const dartsLeft = 3 - s.visit.darts.length;
-    const o = x01Strategy(s.config);
-    if (canFinish(p.remaining, dartsLeft, s.config.outRule)) {
-      const r = bestRoute(p.remaining, dartsLeft, o);
-      if (r) return { kind: 'checkout', route: r.map(label) };
-    }
-    if (o.throwModel && s.visit.start <= LEG_MAX_SCORE) {
-      // With a skill model, plan the whole leg: fewest expected visits.
-      const a = adviseLeg(p.remaining, dartsLeft, o, s.visit.start);
-      return { kind: 'setup', route: a.aims.map(label), leave: a.leave, visits: a.expectedVisits };
-    }
-    const a = adviseSetup(p.remaining, dartsLeft, o);
-    return { kind: 'setup', route: a.aims.map(label), leave: a.leave };
+    const p = x01.advice(s);
+    if (!p) return { kind: 'score' };
+    if (p.kind === 'checkout') return { kind: 'checkout', route: p.route };
+    return { kind: 'setup', route: p.route, leave: p.advice.leave, ...(p.kind === 'leg' ? { visits: p.advice.expectedVisits } : {}) };
   },
 };

@@ -265,6 +265,6 @@ export function adviseLeg(remaining: number, dartsLeft = 3, o: { throwModel?: Th
       : `${aims.map(label).join(' ')} leaves ${r} (${fmt(solver.visits(r))} more visits on average).`,
   ];
   const alt = first.find((a) => scoreOf(a.aim) !== scoreOf(first[0]!.aim));
-  if (alt) reasons.push(`${label(alt.aim)} first instead: ${fmt(alt.visits)} visits.`);
+  if (alt) reasons.push(fmt(alt.visits) === fmt(expectedVisits) ? `${label(alt.aim)} first is about as good.` : `${label(alt.aim)} first instead: ${fmt(alt.visits)} visits.`);
   return { start: remaining, dartsLeft, aims, leave: r, expectedVisits, ...(busts ? { busts } : {}), reasons };
 }

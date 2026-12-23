@@ -58,6 +58,7 @@ const PHASES: Record<number, string> = {
   35: 'Finish duel',
   36: 'Every game counts, with the right aim',
   37: 'Every analysis leads to practice',
+  38: 'One plan panel in every finishing mode',
 };
 
 const root = join(import.meta.dirname, '..');

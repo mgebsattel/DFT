@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { LEG_MAX_SCORE, SKILL_LEVELS, gaussianModel, throwModelFor } from '@dft/core';
 import {
   CRICKET_NUMBERS, DEFAULT_X01_CONFIG, aroundTheClock, atcAim, atcBullsNeeded, atcJumps, bobs27, bobsAim, canEnterTotal, dartsIn, botDarts, x01Strategy, cricket, isBotTurn, targetLabel, undoCount, x01,
-  summariseChoices, x01Choices, type ChoiceSummary,
-  type AroundTheClockConfig, type Bobs27Config, type CricketConfig, type X01Config, type X01Hint, type X01State,
+  summariseChoices, x01Choices, type ChoiceSummary, type VisitPlan,
+  type AroundTheClockConfig, type Bobs27Config, type CricketConfig, type X01Config, type X01State,
 } from '@dft/modes';
 import { DartInput } from '../../components/DartInput';
 import { NextPractice } from '../../components/Practice';
 import { AimRow, useOwnAim } from '../../components/AimRow';
+import { PlanPanel } from '../../components/PlanPanel';
 import { TotalPad } from '../../components/TotalPad';
 import { Stepper } from '../../components/Stepper';
 import { SessionThrows } from '../../components/ThrowReport';
@@ -275,19 +276,20 @@ function Done({ title, children, again, session, extra }: { title: string; child
   );
 }
 
-/** The hint can take up to ~1 s on a cold cache with a throw model: compute it after the dart is shown. */
-function useHint(state: X01State | null): X01Hint | null | 'pending' {
-  const [hint, setHint] = useState<X01Hint | null | 'pending'>('pending');
+/** The plan can take up to ~1 s on a cold cache with a throw model: compute it after the dart is shown. */
+function useX01Plan(state: X01State | null): VisitPlan | null | 'pending' {
+  const [made, setMade] = useState<{ key: string; plan: VisitPlan | null } | null>(null);
   const p = state ? state.players[state.current] : null;
-  const key = state ? `${state.current}|${p!.remaining}|${p!.opened}|${state.visit.darts.length}|${state.winner}|${state.leg}` : '';
+  const key = state ? `${state.current}|${p!.remaining}|${p!.opened}|${state.visit.start}|${state.visit.darts.length}|${state.winner}|${state.leg}` : '';
+  const none = !state || state.winner !== null || isBotTurn(state) || !p!.opened;
   useEffect(() => {
     // Computed with hints off too: the suggestion is the default aim stored with each dart (phase 8).
-    if (!state || isBotTurn(state)) { setHint(null); return; }
-    setHint('pending');
-    const t = setTimeout(() => setHint(x01.hint(state)), 0);
+    if (none) return;
+    const t = setTimeout(() => setMade({ key, plan: x01.advice(state) }), 0);
     return () => clearTimeout(t);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return hint;
+  // Never the plan of the dart before: its first aim would be stored with this one.
+  return none ? null : made?.key === key ? made.plan : 'pending';
 }
 
 /** After an X01 game: what your aims cost compared with the best aim for your scatter. */
@@ -315,13 +317,12 @@ function ChoiceReport({ session }: { session: { modeId: string; config: unknown;
 
 function X01Screen({ id }: { id: string }) {
   const { session, state, dispatch, events } = useGame(id, x01);
-  const hint = useHint(state);
+  const plan = useX01Plan(state);
   const botTurn = !!state && isBotTurn(state);
   const [settings, saveSettings] = useSettings();
   const entry = settings?.x01Entry ?? 'darts';
   // The aim stored with each dart: the suggestion, unless you say you went for something else.
-  const suggested = hint && hint !== 'pending' && hint.kind !== 'score' ? hint.route[0] : undefined;
-  const own = useOwnAim(suggested);
+  const own = useOwnAim(plan && plan !== 'pending' ? plan.route[0] : undefined);
   function throwDart(hit: string, at?: { x: number; y: number }) {
     const dart = own.take(hit, at);
     if (dart) dispatch({ type: 'dart', ...dart });
@@ -341,8 +342,7 @@ function X01Screen({ id }: { id: string }) {
   if (session === undefined) return <Loading />;
   if (!session || !state) return <Missing />;
   const cfg = state.config;
-  // The hint and your aim share one box (the aim row only while you enter single darts).
-  const showHint = cfg.hints && !!hint;
+  // The aim row only while you enter single darts.
   const showAim = !botTurn && state.players[state.current]!.opened && !(entry === 'total' && canEnterTotal(state));
   const avg = (i: number) => {
     const v = state.visits.filter((x) => x.player === i);
@@ -404,23 +404,12 @@ function X01Screen({ id }: { id: string }) {
             <span className="muted small">{state.players[state.current]!.name} · dart {state.visit.darts.length + 1}</span>
             <RouteChips route={state.visit.darts} size="sm" placeholder="–" />
           </div>
-          {(showHint || showAim) && (
-            <div className={showHint ? 'plan aim-panel' : 'aim-panel solo'}>
-              {showHint && (hint === 'pending' ? (
-                <div className="aim-panel-row" role="status" aria-label="Hint"><span className="muted small">…</span></div>
-              ) : hint && (
-                <div className="aim-panel-row" role="status" aria-label="Hint">
-                  {hint.kind === 'checkout' && <><span className="muted small">Checkout</span><RouteChips route={hint.route} /></>}
-                  {hint.kind === 'setup' && <><span className="muted small">Aim</span><RouteChips route={hint.route} /><span className="muted small">→ {hint.leave}{hint.visits ? ` · ~${hint.visits.toFixed(1)} visits` : ''}</span></>}
-                  {hint.kind === 'score' && <span className="muted small">{state.players[state.current]!.opened ? 'Score as much as you can' : `Get in: hit a ${cfg.inRule === 'double' ? 'double' : 'double or treble'}`}</span>}
-                  {hint.kind !== 'score' && <a className="small" href={`#/explore/${state.players[state.current]!.remaining}`}>Why?</a>}
-                </div>
-              ))}
-              {showAim && (
-                <AimRow {...own.row} inHint={showHint && !!hint && hint !== 'pending' && hint.kind !== 'score'} />
-              )}
-            </div>
-          )}
+          {cfg.hints ? (
+            <PlanPanel
+              plan={plan} message={botTurn ? 'The computer is throwing' : `Get in: hit a ${cfg.inRule === 'double' ? 'double' : 'double or treble'}`} steady={showAim || botTurn}
+              score={state.players[state.current]!.remaining} darts={3 - state.visit.darts.length} opts={x01Strategy(cfg)} position={events.length} own={showAim ? own : undefined}
+            />
+          ) : showAim && <div className="aim-panel solo"><AimRow {...own.row} inHint={false} /></div>}
           <div className="segmented small entry-toggle" role="radiogroup" aria-label="Enter">
             {(['darts', 'total'] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={entry === m} className={entry === m ? 'on' : ''} onClick={() => void saveSettings({ x01Entry: m })}>

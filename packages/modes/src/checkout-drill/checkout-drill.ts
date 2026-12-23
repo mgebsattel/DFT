@@ -1,7 +1,8 @@
+import { planFor, type VisitPlan } from '../visit-plan';
 import {
   throwModelFor, type ThrowSpec,
   STANDARD_PROFILE, bestRoute, customProfile, explain, finishPool, judgeRoute, label, parseSegment,
-  LEG_MAX_SCORE, NEXT_VISIT_WEIGHT, adviseLeg, checkoutSolver, legSolver, MISS, adviseSetup, applyDart, canFinish, routeCredit, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
+  LEG_MAX_SCORE, NEXT_VISIT_WEIGHT, checkoutSolver, legSolver, MISS, applyDart, canFinish, routeCredit, type EvaluatorId, type Explanation, type OutRule, type Route, type Segment, type StrategyOptions,
 } from '@dft/core';
 import type { GameMode, ModeSummary } from '../game-mode';
 import { nextRandom } from '../rng';
@@ -274,6 +275,8 @@ export type CheckoutDrill = Omit<GameMode<CheckoutDrillConfig, CheckoutDrillStat
   plan(state: CheckoutDrillState): readonly string[] | null;
   /** Full explanation of the current situation, for the "Why?" panel. */
   explainCurrent(state: CheckoutDrillState): Explanation | null;
+  /** The plan with what explains it (phase 38); with no finish left, the best leave. */
+  advice(state: CheckoutDrillState): VisitPlan | null;
 };
 
 export const checkoutDrill: CheckoutDrill = {
@@ -382,20 +385,19 @@ export const checkoutDrill: CheckoutDrill = {
     };
   },
 
-  plan(state) {
+  advice(state) {
     const cur = state.current;
     if (!cur) return null;
-    const o = strategyOptions(state.config);
-    const route = bestRoute(cur.remaining, cur.dartsLeft, o);
-    if (route) return labels(route);
-    // Multi-visit finish with visits to come: set up the next visit (leg engine with a skill model).
-    if ((cur.visit ?? 1) < visitsPerFinish(state.config)) {
-      if (o.throwModel && cur.remaining <= LEG_MAX_SCORE) {
-        return adviseLeg(cur.remaining, cur.dartsLeft, { throwModel: o.throwModel, outRule: o.outRule }, cur.visitStart ?? cur.remaining).aims.map(label);
-      }
-      return adviseSetup(cur.remaining, cur.dartsLeft, o).aims.map(label);
-    }
-    return null;
+    return planFor(strategyOptions(state.config), {
+      remaining: cur.remaining, dartsLeft: cur.dartsLeft, visitStart: cur.visitStart ?? cur.remaining,
+      more: (cur.visit ?? 1) < visitsPerFinish(state.config),
+    });
+  },
+
+  plan(state) {
+    const p = checkoutDrill.advice(state);
+    // No finish left and no visit to follow: the round can't be checked out any more.
+    return p && (p.kind === 'checkout' || (state.current!.visit ?? 1) < visitsPerFinish(state.config)) ? p.route : null;
   },
 
   explainCurrent(state) {

@@ -8,7 +8,7 @@ import { strategyOptions, type CheckoutDrillConfig } from '../checkout-drill/che
 import type { GameMode, ModeSummary } from '../game-mode';
 import { dartRandom, sampleSegment } from '../simulate';
 import { engineAim } from '../x01/bot';
-import { planVisit } from './one-twenty-one';
+import { planFor, type VisitPlan } from '../visit-plan';
 
 /** You are player 0, the computer player 1. */
 export type DuelPlayer = 0 | 1;
@@ -105,6 +105,8 @@ export const finishDuel: GameMode<FinishDuelConfig, FinishDuelState, FinishDuelE
   readonly defaultConfig: FinishDuelConfig;
   /** What to aim at with your next darts; null on the computer's turn. */
   plan(state: FinishDuelState): readonly string[] | null;
+  /** The same plan with what explains it (phase 38). */
+  advice(state: FinishDuelState): VisitPlan | null;
   explainCurrent(state: FinishDuelState): Explanation | null;
 } = {
   id: 'finish-duel',
@@ -163,10 +165,13 @@ export const finishDuel: GameMode<FinishDuelConfig, FinishDuelState, FinishDuelE
     };
   },
 
-  plan(s) {
+  advice(s) {
     const t = s.current;
-    return t && t.player === 0 ? planVisit(s.config, t.remaining[0], t.dartsLeft, t.visitStart, true) : null;
+    if (!t || t.player !== 0) return null;
+    return planFor(strategyOptions(s.config), { remaining: t.remaining[0], dartsLeft: t.dartsLeft, visitStart: t.visitStart, more: true });
   },
+
+  plan: (s) => finishDuel.advice(s)?.route ?? null,
 
   explainCurrent(s) {
     const t = s.current;

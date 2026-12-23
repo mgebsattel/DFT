@@ -307,6 +307,7 @@ Repositories (interfaces in `storage`, Dexie implementation):
 | **35 – Finish duel** ✅ | You and the computer race to check out the same finish, three darts at a time; first to 1, 3, 5 or 10 rounds; the computer at your own level or Pro to Beginner |
 | **36 – Every game counts, with the right aim** ✅ | X01, 121 and duels count in Insights, Your finishes, weakest-first drills and the training plan, judged against your scatter; X01 scoring has its own line in Trends, Compare and Visits; "Change aim" in every board mode |
 | **37 – Every analysis leads to practice** ✅ | Insights suggestions, Your doubles, Explore, Where to aim, Your board, Trends, Compare, Visits, Your legs, Session curve and finished sessions start matching practice with one tap |
+| **38 – One plan panel in every finishing mode** ✅ | X01, 121, the finish duel and both trainers at the board share one panel: route or set-up, "Why?", "If I miss?" and the aim; X01's "Why?" opens in the game |
 
 ## 13. Key design decisions (summary)
 
@@ -1139,7 +1140,7 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Rules.** Both start on the same finish and take turns of three darts; a bust puts back the visit's start. The first to check out wins the round. Throwing first is an advantage, so the start alternates. The first to `target` rounds wins; "End duel" stops early, without a winner.
 - **Finishes** come from a range (3-dart finishes only, never the same twice running). They and the computer's darts are fixed by the config's `seed`, the round and the dart, so replays and undo can't change them.
 - **Computer.** It aims like the X01 computer (`engineAim` in `x01/bot.ts`: fewest expected visits) and lands with its level's round scatter. "Your level" uses your measured scatter size, without your aim bias or the shape of your scatter, and is stored as "Even".
-- **Your plan** is the one of the 121 ladder (`planVisit`): the best route, or a set-up when there is no finish.
+- **Your plan** is the one of the 121 ladder (`planFor` since phase 38): the best route, or a set-up when there is no finish.
 - **Only your darts count.** The computer's darts are events with `bot: true`; `thrownDarts` and the finish map (own source, `duel`) leave them out. A session in which only the computer has thrown is no training day (X01 too). Your highest duel checkout is a personal best.
 - **Shared with X01** (`features/games/computer.ts`, `undoCount`): the computer's pace, warming the leg engine, undo across its darts. X01 no longer offers Undo before your first dart when the computer starts.
 - **Screen.** The input stays mounted during the computer's turn (disabled), so camera input keeps its visit; the result of a round is a line above the scores. The rows keep their height, so the buttons don't move when the turn changes.
@@ -1186,3 +1187,16 @@ questions: `docs/PHASE-8-PLAN.md`.
 - **Checked in the browser** with 40 generated sessions. Phone width: Insights, Your doubles, Your legs, Explore. 1024×690: every page in the table except Your doubles; the end of an X01 game; starting a duel, a simulated drill and a set-up drill. Not seen there: the end-of-session button after the other modes (specs only), a real iPad or phone.
 - **Known limit:** Insights' "Warm up before you count" compares raw hit rates, so it can disagree with the Session curve, which allows for the targets you threw at.
 - **Specs.** `tests/roadmap/phase-37-practice.test.ts` and `apps/web/test/phase-37-ui.test.tsx`.
+
+## 53. Phase 38 status (2026-12-23)
+
+**One plan panel in every finishing mode.** Before, X01's "Why?" left the game for Explore, and in the other modes "Why?" and "If I miss?" often did nothing when there was no finish.
+
+- **One plan** (`packages/modes/src/visit-plan.ts`, `planFor`): `checkout` with the route, `leg` with the leg engine's advice (your scatter known and another visit follows) or `setup` with the set-up advice. The plan carries what explains it, so "Why?" can't explain other aims than the ones on screen. It replaces `planVisit`; X01, 121, the duel and both trainers have `advice(state)`, and their old `hint` / `plan` are built on it.
+- **The suggested aims didn't change** (a spec compares them with the old rules). They matter beyond the screen: the first aim is stored with each dart, and calibration reads `x01.hint` for old darts.
+- **One panel** (`apps/web/src/components/PlanPanel.tsx`): the label ("Checkout" / "Set up"), route, leave, "Why?", "If I miss?" only on a finish, and the aim row. The details open below the box and close with the next dart, so the pad is back in its place and a hidden plan stays hidden. A set-up by the leg engine shows its expected visits; a bust on purpose is named as one.
+- **X01:** hints off still shows only the aim row; with hints on, the panel stays in place while the computer throws. The plan is worked out after the dart is shown and never carries over: until it is ready no aim is suggested (`useX01Plan`). The panel keeps its height meanwhile (`steady`); without that the pad on a phone jumped 40 px after every dart.
+- **Checkout trainer at the board:** with no finish left in the round, the panel now plans the best leave, and that aim is stored with the dart. Before, those darts had no aim; with the plan hidden they still have none.
+- **Left alone on purpose:** the quiz and simulated rounds, where a plan would give the answer away. The set-up trainer keeps the set-up advice even when your scatter is known, because it grades by the leave.
+- **Checked in the browser:** at 390 px X01 on 121 and on 501 (the pad starts at 479 and 474 px, against 485 and 524 with the old two-line box), 121 from 200 and the checkout trainer without a finish; at 1024×690 X01 against the computer with a full turn, the duel and the set-up trainer. Not checked: a real iPad or phone.
+- **Specs.** `tests/roadmap/phase-38-plan.test.ts` and `apps/web/test/phase-38-ui.test.tsx`.

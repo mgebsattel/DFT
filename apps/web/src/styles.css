@@ -439,8 +439,8 @@ table.mini tr.bad td, table.mini td.bad { color: var(--red); }
 
 /* Phase 35: finish duel. The rows keep their height, so the input doesn't move when the turn changes. */
 .duel-visit { min-height: 3.4rem; }
-.duel-plan { min-height: 7.6rem; }
-@media (max-width: 480px) { .duel-plan { min-height: 6rem; align-content: center; } }
+.aim-panel.steady { min-height: 7.6rem; }
+@media (max-width: 480px) { .aim-panel.steady { min-height: 6rem; align-content: center; } }
 
 /* Phase 9: 121 ladder */
 .target .target-label strong, .target strong[aria-label='Target'] { color: var(--cream); font-size: 1.05rem; }

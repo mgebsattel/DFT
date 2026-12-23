@@ -3,12 +3,13 @@
  * target goes up by one; miss and it drops back (to your last checkout, the start, or stays). Every dart is
  * planned like in the checkout trainer: the best route, or a set-up when there is no finish this visit.
  */
+import { planFor, type VisitPlan } from '../visit-plan';
 import {
-  LEG_MAX_SCORE, adviseLeg, adviseSetup, applyDart, bestRoute, canFinish, explain, finishableWithin, label, parseSegment,
+  applyDart, canFinish, explain, finishableWithin, label, parseSegment,
   type Explanation, type OutRule,
 } from '@dft/core';
 import type { GameMode, ModeSummary } from '../game-mode';
-import { strategyOptions, type CheckoutDrillConfig, type StrategyFields } from '../checkout-drill/checkout-drill';
+import { strategyOptions, type CheckoutDrillConfig } from '../checkout-drill/checkout-drill';
 
 export interface OneTwentyOneConfig extends Pick<CheckoutDrillConfig, 'favouriteDoubles' | 'weights' | 'throwSigma' | 'throwSpec' | 'doubleRatios'> {
   readonly start: number;
@@ -75,21 +76,12 @@ function nextTarget(s: OneTwentyOneState, attempt: LadderAttempt): OneTwentyOneS
   return { ...s, history, safe, target, current: over ? null : turn(target) };
 }
 
-/** What to aim at for the rest of a visit: the best route, or a set-up when there is no finish (`more`: another visit follows). */
-export function planVisit(c: StrategyFields, remaining: number, dartsLeft: number, visitStart: number, more: boolean): readonly string[] {
-  const o = strategyOptions(c);
-  const route = bestRoute(remaining, dartsLeft, o);
-  if (route) return route.map(label);
-  if (more && o.throwModel && remaining <= LEG_MAX_SCORE) {
-    return adviseLeg(remaining, dartsLeft, { throwModel: o.throwModel, outRule: o.outRule }, visitStart).aims.map(label);
-  }
-  return adviseSetup(remaining, dartsLeft, o).aims.map(label);
-}
-
 export const oneTwentyOne: GameMode<OneTwentyOneConfig, OneTwentyOneState, OneTwentyOneEvent> & {
   readonly defaultConfig: OneTwentyOneConfig;
   /** What to aim at now: the rest of the best route, or set-up aims when there's no finish this visit. */
   plan(state: OneTwentyOneState): readonly string[] | null;
+  /** The same plan with what explains it (phase 38). */
+  advice(state: OneTwentyOneState): VisitPlan | null;
   explainCurrent(state: OneTwentyOneState): Explanation | null;
 } = {
   id: '121',
@@ -134,11 +126,13 @@ export const oneTwentyOne: GameMode<OneTwentyOneConfig, OneTwentyOneState, OneTw
     };
   },
 
-  plan(s) {
+  advice(s) {
     const cur = s.current;
     if (!cur) return null;
-    return planVisit(s.config, cur.remaining, cur.dartsLeft, cur.visitStart, cur.visit < s.config.visits);
+    return planFor(strategyOptions(s.config), { remaining: cur.remaining, dartsLeft: cur.dartsLeft, visitStart: cur.visitStart, more: cur.visit < s.config.visits });
   },
+
+  plan: (s) => oneTwentyOne.advice(s)?.route ?? null,
 
   explainCurrent(s) {
     const cur = s.current;
